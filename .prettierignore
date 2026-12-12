@@ -1,0 +1,6 @@
+src/data/region.json
+dist/
+release/
+public/
+node_modules/
+.cache/

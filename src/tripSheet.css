@@ -1,0 +1,280 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #e7ebe5;
+  color: #1b322c;
+  font:
+    14px/1.55 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+}
+nav,
+main {
+  max-width: 820px;
+  margin: auto;
+}
+nav {
+  padding: 20px 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  align-items: center;
+}
+
+nav button {
+  border: 0;
+  background: #25473c;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+}
+a {
+  color: #2d6654;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+main {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 5px 27px #071e1812;
+  padding: 32px 44px;
+  margin-bottom: 54px;
+}
+header,
+.line,
+.times,
+.links,
+.schedule {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header {
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+header i {
+  background: #d64135;
+  color: white;
+  border-radius: 3px;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 13px;
+  font-style: normal;
+  margin-right: 5px;
+}
+.hero {
+  height: 166px;
+  display: flex;
+  align-items: flex-end;
+  position: relative;
+  isolation: isolate;
+  background: #204337;
+  overflow: hidden;
+  border-radius: 11px;
+  padding: 20px 25px;
+  color: white;
+}
+.hero img,
+.hero:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 73%;
+  z-index: -2;
+}
+.hero:after {
+  content: '';
+  background: linear-gradient(90deg, #102620ab, #10262035);
+  z-index: -1;
+}
+.hero small {
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  color: white;
+}
+.hero span {
+  font-size: 12px;
+}
+h1 {
+  font:
+    600 30px/1.35 'Noto Serif SC VF',
+    'Songti SC',
+    serif;
+  margin: 6px 0 8px;
+  word-break: break-all;
+}
+h2 {
+  font-size: 16px;
+  margin: 21px 0 11px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b9c9c1;
+}
+.times {
+  margin: 12px 0 8px;
+  color: #445e54;
+}
+.times b {
+  color: #182f2b;
+  font-size: 15px;
+  padding-left: 5px;
+  font-variant-numeric: tabular-nums;
+}
+p {
+  font-size: 13px;
+  color: #465b54;
+  margin: 6px 0 0;
+}
+small,
+footer {
+  font-size: 11px;
+  color: #567469;
+}
+.schedule,
+.warning {
+  padding: 11px 16px;
+  background: #f0f4ef;
+  border-radius: 9px;
+  margin: 12px 0 6px;
+  font-size: 12px;
+}
+.schedule strong {
+  display: block;
+  font: 600 18px/1.5 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.warning {
+  color: #864625;
+  background: #faf2e8;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: center;
+}
+.map,
+.profile {
+  width: 100%;
+  display: block;
+  border-radius: 10px;
+  margin-bottom: 5px;
+  background: #607f6b;
+}
+.profile {
+  background: white;
+  margin: 8px 0 3px;
+  border-radius: 0;
+  height: 52px;
+}
+.links {
+  justify-content: flex-start;
+  margin-top: 13px;
+  gap: 19px;
+}
+footer {
+  font-size: 10px;
+  line-height: 1.8;
+  border-top: 1px solid #c6d3cd;
+  margin-top: 15px;
+  padding-top: 10px;
+}
+@media screen and (max-width: 880px) {
+  body {
+    padding: 0 16px;
+  }
+  main {
+    padding: 22px 18px;
+  }
+  .hero {
+    height: auto;
+    min-height: 186px;
+  }
+}
+@media screen and (max-width: 620px) {
+  body {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  nav {
+    gap: 12px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  .hero {
+    padding: 16px;
+  }
+  .times {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .schedule {
+    padding-inline: 12px;
+  }
+  .schedule strong {
+    font-size: 15px;
+  }
+}
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+@media print {
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  nav {
+    display: none;
+  }
+  body {
+    background: white;
+    font-size: 12px;
+  }
+  main {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  header {
+    margin-bottom: 12px;
+  }
+  h2 {
+    margin: 14px 0 8px;
+  }
+  .hero {
+    height: 146px;
+  }
+  .hero h1 {
+    font-size: 25px;
+    line-height: 1.24;
+  }
+  p {
+    font-size: 12px;
+  }
+  .links {
+    margin-top: 10px;
+  }
+  footer {
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+}

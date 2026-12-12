@@ -1,0 +1,43 @@
+{
+  "name": "alpine-vista",
+  "version": "0.1.0",
+  "description": "远境 · 厄希嫩湖旅行与摄影模拟器",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4735 --strictPort",
+    "check": "tsc --noEmit",
+    "build": "npm run check && node scripts/licenses.mjs && vite build && node scripts/portable.mjs",
+    "predev": "node scripts/licenses.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4736 --strictPort",
+    "test": "node --experimental-strip-types --test qa/*.test.mjs",
+    "test:browser": "playwright test",
+    "verify": "npm test && npm run build && npm run test:browser",
+    "format": "prettier --write src qa scripts/*.mjs *.ts index.html"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@mapbox/martini": "^0.2.0",
+    "lucide-react": "^0.552.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "suncalc": "1.9",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/suncalc": "^1.9.2",
+    "@types/three": "^0.180.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.8.3",
+    "sharp": "^0.35.6",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
+  }
+}

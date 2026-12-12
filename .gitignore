@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+public/NOTICE.txt
+.cache/
+test-results/
+playwright-report/
+*.local
+__pycache__/
+*.pyc

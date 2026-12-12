@@ -1,0 +1,8 @@
+# 只在重新处理地形与步道时安装。构建或使用产品无需 Python。
+numpy>=1.26,<2
+scipy>=1.13,<1.16
+rasterio>=1.4,<1.6
+pyproj>=3.6,<3.9
+networkx>=3.4,<3.6
+requests>=2.32,<3
+opencv-python-headless>=4.8,<4.12

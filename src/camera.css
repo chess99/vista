@@ -1,0 +1,249 @@
+.cam-guide,
+.thirds,
+.cam-shade,
+.cam-corners,
+.shutter-flash {
+  position: absolute;
+  pointer-events: none;
+}
+.cam-guide {
+  z-index: 2;
+  box-shadow: 0 0 0 100vmax #030807be;
+}
+.cam-shade,
+.thirds,
+.cam-corners,
+.shutter-flash {
+  inset: 0;
+}
+.cam-shade {
+  background: linear-gradient(#0710126b, transparent 20%, transparent 68%, #050e12a6);
+}
+.thirds i {
+  position: absolute;
+  background: #ffffff56;
+  box-shadow: 0 0 1px #192e3233;
+}
+.thirds i:nth-child(-n + 2) {
+  height: 1px;
+  width: 100%;
+  left: 0;
+  top: 33.333%;
+}
+.thirds i:nth-child(2) {
+  top: 66.666%;
+}
+.thirds i:nth-child(n + 3) {
+  width: 1px;
+  height: 100%;
+  top: 0;
+  left: 33.333%;
+}
+.thirds i:nth-child(4) {
+  left: 66.666%;
+}
+.cam-corners i {
+  position: absolute;
+  border: solid #ffffffe6;
+  height: 26px;
+  width: 26px;
+}
+.cam-corners i:nth-child(1) {
+  left: 0;
+  top: 0;
+  border-width: 2px 0 0 2px;
+}
+.cam-corners i:nth-child(2) {
+  right: 0;
+  top: 0;
+  border-width: 2px 2px 0 0;
+}
+.cam-corners i:nth-child(3) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+}
+.cam-corners i:nth-child(4) {
+  left: 0;
+  bottom: 0;
+  border-width: 0 0 2px 2px;
+}
+.cam-top,
+.camera-bottom {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 6;
+  pointer-events: none;
+}
+.cam-top > *,
+.camera-bottom > * {
+  pointer-events: auto;
+}
+.cam-top {
+  top: var(--top);
+}
+.camera-bottom {
+  bottom: calc(var(--gutter) + 9px);
+  min-height: 82px;
+}
+.cam-tools,
+.cam-left,
+.lens-list,
+.exposure {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cam-top .glass:not(.pop),
+.lens-list {
+  border-radius: 40px;
+  min-height: 46px;
+}
+.cam-top .back,
+.cam-spot {
+  padding: 0 18px;
+  font-weight: 550;
+}
+.cam-spot,
+.take {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.cam-tools {
+  padding-inline: 5px;
+}
+.cam-choice {
+  position: relative;
+}
+.ratio-button {
+  font-size: 13px;
+  border-inline: 1px solid var(--rule);
+  padding: 0 15px;
+  height: 22px;
+}
+.ratio-button.is-active {
+  color: var(--gold);
+}
+.camera .pop.ev-pop,
+.camera .pop.ratio-pop {
+  top: calc(100% + 21px);
+  bottom: auto;
+  right: 0;
+  left: auto;
+  width: 285px;
+}
+.camera .pop.ratio-pop {
+  width: 143px;
+}
+.camera .cam-left .pop {
+  left: -74px;
+}
+.ratio-box {
+  display: block;
+  width: 15px;
+  border: 1px solid;
+}
+.exposure input {
+  accent-color: var(--gold);
+  width: 130px;
+  margin-inline: 5px;
+}
+.exposure span {
+  font: 12px var(--mono);
+}
+.cam-left {
+  gap: 26px;
+}
+.cam-left .time-display {
+  filter: drop-shadow(0 1px 7px #1226);
+}
+.album-thumb {
+  height: 54px;
+  width: 54px;
+  border: 2px solid white;
+  border-radius: 14px;
+  background: #142a2c88;
+  overflow: hidden;
+}
+.album-thumb img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.take {
+  width: 80px;
+  height: 80px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  padding: 5px;
+  box-shadow: 0 3px 20px #08121233;
+}
+.take i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  transition: scale 0.16s;
+}
+.take:hover i {
+  background: var(--gold);
+}
+.take:active i {
+  scale: 0.83;
+}
+.camera-hud {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  bottom: calc(var(--gutter) + 111px);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 12px;
+  font-family: var(--mono);
+  text-shadow: 0 1px 5px #011;
+  z-index: 5;
+  white-space: nowrap;
+}
+.camera-hud i {
+  height: 10px;
+  width: 1px;
+  background: #fff7;
+}
+.lens-list {
+  padding: 4px;
+}
+.lens-list button {
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.lens-list button:hover {
+  background: #ffffff24;
+}
+.lens-list button[aria-pressed='true'] {
+  color: #222;
+  background: var(--gold);
+}
+.shutter-flash {
+  z-index: 20;
+  background: #fff;
+  animation: flash 0.25s linear forwards;
+}
+@keyframes flash {
+  from {
+    opacity: 0.76;
+  }
+  to {
+    opacity: 0;
+  }
+}

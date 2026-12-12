@@ -1,0 +1,22 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+const pkgs = [
+  'react',
+  'react-dom',
+  'scheduler',
+  'three',
+  '@mapbox/martini',
+  'lucide-react',
+  'suncalc',
+  '@fontsource-variable/manrope',
+  '@fontsource-variable/noto-serif-sc',
+  '@fontsource/ibm-plex-mono',
+  '@fontsource/cormorant-garamond',
+]
+const data = [await readFile('docs/数据来源.md', 'utf-8'), '\n# 第三方软件与字体\n']
+for (const name of pkgs) {
+  const folder = join('node_modules', name)
+  const { version } = JSON.parse(await readFile(join(folder, 'package.json'), 'utf-8'))
+  data.push('## ' + name + ' ' + version + '\n', await readFile(join(folder, 'LICENSE'), 'utf-8'))
+}
+await writeFile('public/NOTICE.txt', data.join('\n').replaceAll('\r\n', '\n'))
