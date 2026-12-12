@@ -103,3 +103,25 @@ export function fieldOfView(spot: SpotId, c: Crop) {
     ((Math.atan((2 * (c.left + c.width) - 1) * t) - Math.atan((2 * c.left - 1) * t)) * 180) / Math.PI
   )
 }
+export function focalLength(spot: SpotId, frame: Frame, w: number, h: number, ratio: Ratio) {
+  const c = cropFor(spot, frame, w / h)
+  const rect = viewportRatio(w, h, ratio)
+  const angle = fieldOfView(spot, {
+    ...c,
+    left: c.left + (c.width * rect.x) / w,
+    width: (c.width * rect.width) / w,
+  })
+  return 18 / Math.tan((angle * Math.PI) / 360)
+}
+// 按渲染画幅的水平视角反解变焦倍率，偏离光轴时也使用两侧实际夹角。
+export function lensFrame(spot: SpotId, frame: Frame, w: number, h: number, ratio: Ratio, mm: number) {
+  let low = 1,
+    high = 4
+  for (let i = 0; i < 22; i++) {
+    const zoom = (low + high) * 0.5
+    const candidate = zoomFrame(spot, frame, w / h, zoom / frame.zoom)
+    if (focalLength(spot, candidate, w, h, ratio) < mm) low = zoom
+    else high = zoom
+  }
+  return zoomFrame(spot, frame, w / h, ((low + high) * 0.5) / frame.zoom)
+}

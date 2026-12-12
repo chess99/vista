@@ -18,6 +18,10 @@ import { sunDay, sunlight, swissInstant, seasonOf, timeName } from '../src/sun.t
 import { gpx, itinerary } from '../src/export.ts'
 import { creditJpeg, isTrip } from '../src/storage.ts'
 
+import { registerRegion } from '../src/data/place.ts'
+import lakeSource from '../src/data/region.json' with { type: 'json' }
+registerRegion('lake', lakeSource)
+
 test('六个机位的遮挡角完整，路线数据与高程、里程连续', async () => {
   assert.equal(keys(spots).length, 6)
   const bytes = await readFile('public/geo/dem.bin')

@@ -1,4 +1,5 @@
 import type { Weather } from '../data/place.ts'
+import type { AreaId } from '../data/catalog.ts'
 
 // 所有声部由本机合成。双层低通风声、岸边细浪、雨滴与少量白昼鸟鸣。
 export class Ambience {
@@ -9,7 +10,9 @@ export class Ambience {
   private birds = this.ctx.createGain()
   private timer = 0
   private disposed = false
-  constructor() {
+  private place: AreaId
+  constructor(id: AreaId) {
+    this.place = id
     const ctx = this.ctx
     this.bus.gain.value = 0
     this.bus.connect(ctx.destination)
@@ -48,7 +51,13 @@ export class Ambience {
     surf.type = 'bandpass'
     surf.frequency.value = 1260
     surf.Q.value = 0.73
-    layer(surf, ctx.createGain(), 1.24, 0.048, 0.018)
+    layer(
+      surf,
+      ctx.createGain(),
+      1.24,
+      id === 'lake' ? 0.048 : id === 'meili' ? 0.026 : 0.014,
+      id === 'lake' ? 0.018 : 0.009,
+    )
     const rain = ctx.createBiquadFilter()
     rain.type = 'highpass'
     rain.frequency.value = 800
@@ -85,11 +94,23 @@ export class Ambience {
     const t = this.ctx.currentTime
     this.rain.gain.setTargetAtTime(weather === 'rain' ? 0.095 : 0, t, 0.5)
     this.wind.frequency.setTargetAtTime(
-      weather === 'snow' ? 690 : weather === 'rain' ? 510 : 360,
+      weather === 'snow'
+        ? 690
+        : weather === 'rain'
+          ? 510
+          : this.place === 'kongque'
+            ? 490
+            : this.place === 'kailash'
+              ? 565
+              : 360,
       t,
       0.8,
     )
-    this.birds.gain.setTargetAtTime(day && weather !== 'rain' && weather !== 'snow' ? 0.67 : 0, t, 0.3)
+    this.birds.gain.setTargetAtTime(
+      day && this.place !== 'kailash' && weather !== 'rain' && weather !== 'snow' ? 0.67 : 0,
+      t,
+      0.3,
+    )
   }
   dispose() {
     this.disposed = true

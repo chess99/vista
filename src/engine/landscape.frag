@@ -6,13 +6,16 @@ out vec4 finalColor;
 uniform sampler2D landscape;
 uniform sampler2D regions;
 uniform vec4 framing;
-uniform vec4 solar; // elevation, relative azimuth, morning, reserved
+uniform vec4 solar; // elevation, relative azimuth, morning, cloud inversion
 uniform vec4 climate; // cloud, fog, rain, snow
 uniform vec4 season; // spring, autumn, winter, exposure
 uniform vec3 lens; // field of view, image aspect, original golden color
 uniform float clock;
 uniform float original;
 uniform float realBase;
+uniform vec4 snowLight; // 主峰在画幅内的位置、雪坡下缘、太阳与天际线的角差
+uniform vec4 lightBands;
+uniform float basis;
 
 float hash(vec2 p) {
   vec3 p3=fract(p.xyx*vec3(.1031,.11369,.13787));
@@ -97,6 +100,31 @@ void main() {
   color+=vec3(-.023,.005,.032)*surface*smoothstep(7.,39.,altitude)*lens.z;
   color+=vec3(.073,.026,-.009)*warm*peaks*(1.-lens.z)*smoothstep(.27,.92,light);
   color+=vec3(-.043,.004,.031)*lens.z*(1.-late)*smoothstep(.4,.85,light);
+  // 飞来寺三个焦段共用峰顶和东坡的遮挡角。图像高度仅用于近似雪线在照片内的位置。
+  if(basis>.5) {
+    float slope=clamp((st.y-snowLight.y)/(snowLight.z-snowLight.y),0.,1.);
+    // 把离散坡面对应的遮挡差约束到局部半影，避免把被深谷挡住的一点涂成整条阴影线。
+    float detail=clamp((light-luminance(textureLod(landscape,st,4.1).rgb))*2.,-.27,.27);
+    float reliefNoise=cloudField(plane*vec2(23.,32.))-.5;
+    float reliefSlope=clamp(slope-.22*detail+.18*reliefNoise,0.,1.);
+    float upper=mix(snowLight.w,lightBands.x,smoothstep(0.,.4,reliefSlope));
+    float lower=mix(lightBands.y,lightBands.z,smoothstep(.62,.86,reliefSlope));
+    float gap=mix(upper,max(lower,upper-3.),smoothstep(.38,.9,reliefSlope));
+    gap=mix(gap,max(lightBands.w,upper-4.),smoothstep(.88,1.,reliefSlope));
+    float topGap=gap-1.55*reliefSlope-1.8*abs(st.x-snowLight.x);
+    float exposed=smoothstep(-.65,.73,topGap+detail+.48*reliefNoise);
+    float snowfield=smoothstep(.14,.48,light)*surface*(1.-smoothstep(snowLight.z-.03,snowLight.z+.13,st.y));
+    float gray=dot(base,vec3(.41,.39,.2));
+    vec3 ice=vec3(.89,.963,1.04)*gray;
+    if(basis<1.5)ice*=1.14;
+    vec3 amberSnow=vec3(1.41,.86,.37)*gray;
+    vec3 shadeSnow=ice*vec3(.50,.60,.74);
+    float golden=smoothstep(-1.1,.15,snowLight.w)*(1.-smoothstep(2.,12.,solar.x))*(1.-cloud);
+    vec3 peaksLit=mix(ice,amberSnow,golden);
+    if(basis<1.5)peaksLit=mix(peaksLit,base*vec3(1.10,1.01,.95),golden*.67);
+    vec3 relief=mix(shadeSnow,peaksLit,mix(exposed,.77,cloud));
+    color=mix(color,relief,snowfield*mix(.63,.99,morning));
+  }
   // 云层有独立风速。谷底的空气透视由山体高度和天气共同控制。
   float veil=cloudField(vec2(plane.x*3.7-clock*.011,st.y*8.));
   color*=1.+(veil-.48)*(.048+cloud*.27)*surface;
@@ -106,7 +134,8 @@ void main() {
   firmament+=morning*vec3(.075,-.024,.086)*(warm+dusk);
   float cirrus=smoothstep(.64,.91,light);
   firmament=mix(firmament,mix(vec3(.998,.998,1.),vec3(1.,.83,.71),warm),cirrus*.81);
-  firmament=mix(mix(firmament,base,.51),vec3(.68,.72,.75)*(.85+.35*veil),cloud*.87);
+  if(basis>.5)firmament=mix(firmament,mix(vec3(.21,.375,.57),vec3(.95,.75,.566),smoothstep(.03,.52,st.y)),warm*.6);
+  firmament=mix(mix(firmament,base,basis>0.5?.66:.51),vec3(.68,.72,.75)*(.85+.35*veil),cloud*.87);
   float fogDistance=mix(.81*(1.-smoothstep(.39,.82,st.y)),.29,textureLod(regions,st,5.3).g)+.15*sky;
   color=mix(color,firmament,sky);
   color=mix(color,saturation(color,.5)*vec3(.81,.86,.93),cloud*(1.-sky)*.78);
@@ -114,6 +143,17 @@ void main() {
   float mist=clamp((.055*cloud+haze*(.72+wisps*.61))*fogDistance+wisps*haze*.26,0.,.97);
   color=mix(color,vec3(.784,.824,.854),mist);
   color+=dusk*mix(vec3(.32,.105,.04),vec3(.206,.082,.15),morning)*peaks*(sky+surface*light);
+  if(solar.w>.5){
+    // 河谷低云有不同的运动速度和遮蔽范围，近处保留山脊与前景。
+    float waves=cloudField(plane*vec2(5.5,7.)+clock*vec2(.011,0.));
+    float billow=cloudField(plane*vec2(12.,24.)-clock*vec2(.026,.004)+waves);
+    float height=(basis>.5?.57:.49)+.22*(waves-.5)+.14*(billow-.5);
+    float bank=smoothstep(height-.038,height+.072,st.y)*(1.-smoothstep(.60,.91,st.y+.055*waves));
+    float ridge=smoothstep(.06,.21,light+billow*.10);
+    vec3 vapor=mix(vec3(.59,.69,.80),vec3(.99,.992,.96),smoothstep(.20,.79,billow+.2*(height-st.y)));
+    vapor+=warm*vec3(.065,.012,-.069);
+    color=mix(color,vapor,bank*mix(.45,.97,ridge)*(1.-sky));
+  }
   // 小波高的水面只改变法线相关的镜面高光，保持海岸线与纹理坐标固定。
   if(water>.001 && season.z<.98){
     vec2 q=plane*vec2(54.,455.);

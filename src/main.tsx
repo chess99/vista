@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect } from 'react'
 import { ArrowLeft, Eye, LoaderCircle } from 'lucide-react'
+import { WorldProvider } from './components/World'
+import type { Snapshot } from './personal'
 import { Context, useJourney } from './useJourney'
 import { Scenery } from './components/Scenery'
 import { Header, Markers, MiniMap, PlaceTitle, Tools } from './components/Interface'
@@ -15,10 +17,13 @@ import './terrain.css'
 import './camera.css'
 import './panels.css'
 import './responsive.css'
+import './atlas.css'
+import './experiences.css'
+import './library.css'
 
 const Terrain = lazy(() => import('./components/Terrain'))
-function App() {
-  const a = useJourney()
+function App({ entry }: { entry: Snapshot }) {
+  const a = useJourney(entry)
   const isMap = a.mode === 'terrain',
     camera = a.mode === 'camera'
   const centered = a.panel === 'plans' || a.panel === 'info' || a.panel === 'album'
@@ -36,6 +41,7 @@ function App() {
         className={[
           'stage',
           a.mode,
+          'in-' + a.area.id,
           a.panel ? 'has-panel panel-' + a.panel : '',
           a.quiet ? 'is-quiet' : '',
         ].join(' ')}
@@ -102,4 +108,12 @@ function App() {
     </Context.Provider>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+  window.addEventListener(
+    'load',
+    () => void navigator.serviceWorker.register('./offline-sw.js').catch(() => {}),
+  )
+}
+createRoot(document.getElementById('root')!).render(
+  <WorldProvider render={(s, n) => <App key={n} entry={s} />} />,
+)

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Sun, MountainSnow } from 'lucide-react'
 import { useApp } from '../useJourney'
-import { formatTime, sunlight, swissInstant } from '../sun'
+import { formatTime, sunlight, localInstant } from '../sun'
 import { sceneInfo } from '../data/place'
 
 const x = (min: number) => (min / 1440) * 312
@@ -16,7 +16,7 @@ export function SolarProfile() {
       visible: string[] = []
     let penDown = false
     for (let m = 0; m <= 1440; m += 4) {
-      const p = sunlight(swissInstant(date, m), spot)
+      const p = sunlight(localInstant(date, m, a.area.timeZone), spot)
       const px = x(m).toFixed(2)
       const pos = px + ',' + y(p.altitude).toFixed(2)
       horizon.push(px + ',' + y(p.ridge).toFixed(2))

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { asset } from '../assets'
+import { trailArea, type Destination } from '../data/catalog'
+import { aerialUrl } from '../data/place'
 import { cameraFit, fov, projectionFactor } from './mapFit'
 import Martini from '@mapbox/martini'
 import { bound } from '../sun'
@@ -10,9 +11,6 @@ import { weatherMatrix, type VisualState } from './render'
 import vs from './terrain.vert?raw'
 import fs from './terrain.frag?raw'
 
-const gridSize = 1025
-const mapSpan = 10000
-const edge = gridSize - 1
 const degrees = Math.PI / 180
 export type Overlay = {
   project: (p: Place) => [number, number]
@@ -39,9 +37,19 @@ export interface MapSettings {
   follow: boolean
   walk: number | null
 }
-function grid(martini: Martini, dem: Float32Array, far = false, cpu = false) {
-  const mesh = martini.createTile(dem).getMesh(far ? (cpu ? 25 : 13) : cpu ? 5.6 : 2.75)
-  const span = far ? 25600 : mapSpan
+function grid(
+  martini: Martini,
+  dem: Float32Array,
+  terrain: Destination['terrain'],
+  far = false,
+  cpu = false,
+) {
+  const { span: core, side, ratio } = terrain
+  const edge = side - 1,
+    gridSize = side
+  const factor = Math.max(1, core / side / 13)
+  const mesh = martini.createTile(dem).getMesh((far ? (cpu ? 25 : 13) : cpu ? 5.6 : 2.75) * factor)
+  const span = far ? core * ratio : core
   const { vertices, triangles } = mesh
   const pos = new Float32Array((vertices.length / 2) * 3)
   for (let i = 0; i < vertices.length / 2; i++) {
@@ -50,7 +58,9 @@ function grid(martini: Martini, dem: Float32Array, far = false, cpu = false) {
     pos[3 * i] = (x / edge - 0.5) * span
     pos[3 * i + 2] = (z / edge - 0.5) * span
     const d = Math.max(Math.abs(pos[3 * i]), Math.abs(pos[3 * i + 2]))
-    const skirt = far ? bound((5200 - d) / 300, 0, 1) * 89 : bound((d - 4860) / 140, 0, 1) * 205
+    const skirt = far
+      ? bound((0.52 - d / core) / 0.03, 0, 1) * core * 0.009
+      : bound((d / core - 0.486) / 0.014, 0, 1) * core * 0.0205
     pos[3 * i + 1] = dem[z * gridSize + x] - skirt
   }
   const g = new THREE.BufferGeometry()
@@ -58,7 +68,8 @@ function grid(martini: Martini, dem: Float32Array, far = false, cpu = false) {
   if (far) {
     let count = 0
     for (let i = 0; i < triangles.length; i += 3) {
-      const visible = (j: number) => Math.abs(pos[3 * j]) >= 4700 || Math.abs(pos[3 * j + 2]) >= 4700
+      const visible = (j: number) =>
+        Math.abs(pos[3 * j]) >= core * 0.47 || Math.abs(pos[3 * j + 2]) >= core * 0.47
       if (visible(triangles[i]) || visible(triangles[i + 1]) || visible(triangles[i + 2])) {
         for (let k = 0; k < 3; k++) triangles[count++] = triangles[i + k]
       }
@@ -74,12 +85,20 @@ export async function terrain(
   paint: (o: Overlay) => void,
   abort: AbortSignal,
   onMotion: () => void,
+  force2D = false,
 ) {
-  const gl = canvas.getContext('webgl2', {
-    alpha: false,
-    antialias: true,
-    powerPreference: 'high-performance',
-  })
+  const area = trailArea(initial.trail)
+  const config = area.terrain
+  const { span: mapSpan, side: gridSize, ratio: spanRatio, offset: baseHeight } = config
+  const edge = gridSize - 1
+  const path = (file: string) => aerialUrl(area.id, file)
+  const gl = force2D
+    ? null
+    : canvas.getContext('webgl2', {
+        alpha: false,
+        antialias: true,
+        powerPreference: 'high-performance',
+      })
   const gpu = gl ? new THREE.WebGLRenderer({ canvas, context: gl, antialias: true }) : null
   const ctx = gpu ? null : canvas.getContext('2d')
   const driver = gl?.getExtension('WEBGL_debug_renderer_info')
@@ -87,20 +106,20 @@ export async function terrain(
     driver &&
     /swiftshader|llvmpipe|software/i.test(String(gl?.getParameter(driver.UNMASKED_RENDERER_WEBGL)))
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const camera = new THREE.PerspectiveCamera(fov, 1, 4, 52000)
+  const camera = new THREE.PerspectiveCamera(fov, 1, 4, Math.max(52000, mapSpan * 7))
   const world = new THREE.Scene()
   const sky = new THREE.Color()
   const img = new Image()
-  img.src = asset(gpu ? 'geo/aerial.webp' : 'geo/relief.webp')
+  img.src = path(gpu ? 'aerial.webp' : 'relief.webp')
   const farImg = new Image()
-  if (gpu) farImg.src = asset('geo/range.webp')
+  if (gpu) farImg.src = path('range.webp')
   const [bytes, farBytes] = await Promise.all([
-    fetch(asset('geo/dem.bin'), { signal: abort }).then((r) => {
+    fetch(path('dem.bin'), { signal: abort }).then((r) => {
       if (!r.ok) throw Error('DEM')
       return r.arrayBuffer()
     }),
     gpu
-      ? fetch(asset('geo/range.bin'), { signal: abort }).then((r) => {
+      ? fetch(path('range.bin'), { signal: abort }).then((r) => {
           if (!r.ok) throw Error('DEM')
           return r.arrayBuffer()
         })
@@ -115,9 +134,12 @@ export async function terrain(
     gpu?.dispose()
     return
   }
-  const dem = Float32Array.from(new Uint16Array(bytes), (v) => v / 10)
-  if (dem.length !== gridSize * gridSize) throw Error('DEM size')
-  const horizon = farBytes ? Float32Array.from(new Uint16Array(farBytes), (v) => v / 10) : dem
+  const heights = (b: ArrayBuffer) => {
+    if (b.byteLength !== gridSize * gridSize * 2) throw Error('高程数据大小不符')
+    return Float32Array.from(new Uint16Array(b), (v) => v / 10 + baseHeight)
+  }
+  const dem = heights(bytes),
+    horizon = farBytes ? heights(farBytes) : dem
   const farHt = new THREE.DataTexture(horizon, gridSize, gridSize, THREE.RedFormat, THREE.FloatType)
   farHt.needsUpdate = true
   const farTexture = new THREE.Texture(farImg)
@@ -135,6 +157,8 @@ export async function terrain(
     fragmentShader: fs,
     uniforms: {
       albedo: { value: photo },
+      dimensions: { value: new THREE.Vector4(mapSpan, spanRatio, gridSize, config.snowline) },
+      waterAltitude: { value: area.id === 'lake' ? 1575 : -10000 },
       dem: { value: ht },
       farAlbedo: { value: farTexture },
       region: { value: farHt },
@@ -149,7 +173,10 @@ export async function terrain(
   const geography: THREE.BufferGeometry[] = []
   if (gpu) {
     const martini = new Martini(gridSize)
-    geography.push(grid(martini, dem, false, !!software), grid(martini, horizon, true, !!software))
+    geography.push(
+      grid(martini, dem, config, false, !!software),
+      grid(martini, horizon, config, true, !!software),
+    )
     for (const g of geography) world.add(new THREE.Mesh(g, material))
   }
   let w = 1,
@@ -171,8 +198,8 @@ export async function terrain(
     return dem[j * gridSize + i]
   }
   function locate(x: number, z: number, range = 1800) {
-    goal.x = bound(x, -4490, 4680)
-    goal.z = bound(z, -4230, 4230)
+    goal.x = bound(x, -mapSpan * 0.475, mapSpan * 0.475)
+    goal.z = bound(z, -mapSpan * 0.47, mapSpan * 0.47)
     goal.alt = floor(goal.x, goal.z)
     goal.range = range
     request()
@@ -228,12 +255,13 @@ export async function terrain(
     if (ctx) {
       ctx.fillStyle = '#283e39'
       ctx.fillRect(0, 0, w, h)
+      const [xmin, zmin, width, height] = config.relief
       ctx.drawImage(
         img,
-        w / 2 + offsetX + (-4000 - view.x) * pixels,
-        h / 2 + offsetY + (-2800 - view.z) * pixels,
-        6400 * pixels,
-        4000 * pixels,
+        w / 2 + offsetX + (xmin - view.x) * pixels,
+        h / 2 + offsetY + (zmin - view.z) * pixels,
+        width * pixels,
+        height * pixels,
       )
     }
     const project = (p: Place): [number, number] => {
@@ -260,7 +288,12 @@ export async function terrain(
     view.x = interpolate(view.x, goal.x)
     view.z = interpolate(view.z, goal.z)
     view.alt = interpolate(view.alt, goal.alt)
-    view.heading = interpolate(view.heading, goal.heading, 0.025)
+    const yaw = interpolate(view.heading, goal.heading, 0.025)
+    // 在连续回头弯处限制自动跟随的转向速度。
+    view.heading =
+      settings.follow && !reduced
+        ? view.heading + bound(yaw - view.heading, -dt * 0.026, dt * 0.026)
+        : yaw
     view.pitch = interpolate(view.pitch, goal.pitch, 0.025)
     view.range = interpolate(view.range, goal.range)
     offsetX = interpolate(offsetX, focusX)
@@ -275,20 +308,40 @@ export async function terrain(
     const { panel, trail, follow, walk, mobile } = next
     const resetOnChange =
       (panel !== settings.panel &&
-        [panel, settings.panel].some((p) => p === 'camps' || p === 'trails')) ||
+        [panel, settings.panel].some((p) => p === 'camps' || p === 'trails' || p === 'shoot')) ||
+      (panel === 'shoot' && next.spot !== settings.spot) ||
       (trail !== settings.trail && panel === 'trails') ||
       mobile !== settings.mobile
     const changedPos = walk !== settings.walk || follow !== settings.follow
     settings = next
     if (resetOnChange) reset()
     if (follow && walk !== null && changedPos) {
-      const p = atDistance(trail, trails[trail].length * walk)
-      locate(p.x, p.z, Math.min(1270, goal.range))
+      const track = trails[trail]
+      const m = track.length * walk
+      const p = atDistance(trail, m)
+      const limit = area.activity === 'kora' ? 2200 : area.activity === 'road' ? 1350 : 1180
+      if (gpu && !settings.flat && !reduced && trail !== 'tunnel') {
+        const ahead = area.activity === 'road' ? 240 : 160
+        const gap = track.gaps?.[0]
+        const start = atDistance(trail, Math.max(gap && m > gap.at ? gap.at + 0.01 : 0, m - ahead))
+        const end = atDistance(trail, Math.min(gap && m <= gap.at ? gap.at : track.length, m + ahead))
+        const direction = Math.atan2(end.x - start.x, start.z - end.z) / degrees
+        const currentHeading = goal.heading
+        const delta = ((((direction - currentHeading) % 360) + 540) % 360) - 180
+        goal.heading += bound(delta, -4, 4)
+        goal.pitch = area.activity === 'road' ? 39 : 46
+      }
+      locate(p.x, p.z, Math.min(goal.range, limit))
+      goal.alt = p.alt
     }
     request()
   }
   function zoom(factor: number) {
-    goal.range = bound(goal.range / factor, 360, 13000)
+    goal.range = bound(
+      goal.range / factor,
+      Math.max(360, mapSpan * 0.044),
+      Math.max(mapSpan * 2.2, view.range),
+    )
     request()
   }
   const commands: MapCommands = {

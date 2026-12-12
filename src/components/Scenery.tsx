@@ -24,6 +24,7 @@ export function Scenery({ state, frame, setFrame, shutter, ready, hideControls, 
   const sourceSize = useRef({ width: 0, height: 0 })
   const [failed, fail] = useState(false)
   const [revision, retry] = useState(0)
+  const [software, setSoftware] = useState(false)
   const renderer = useRef<ScenicRenderer | null>(null)
   const latest = useRef(state)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -33,7 +34,16 @@ export function Scenery({ state, frame, setFrame, shutter, ready, hideControls, 
 
   useEffect(() => {
     const canvas = canvasRef.current!
-    const ctx = createRenderer(canvas)
+    let ctx: ScenicRenderer
+    try {
+      ctx = createRenderer(canvas, software)
+    } catch {
+      if (!software) setSoftware(true)
+      else fail(true)
+      return
+    }
+    // 后端重建时旧画布的纹理不可复用。先关掉重绘，再等新图片解码成功。
+    uploaded.current = ''
     renderer.current = ctx
     let drawn = false,
       raf = 0,
@@ -62,7 +72,8 @@ export function Scenery({ state, frame, setFrame, shutter, ready, hideControls, 
     function loop(now: number) {
       if (paused) return
       const s = latest.current
-      const fps = s.weather === 'rain' || s.weather === 'snow' ? 30 : 14
+      const wet = s.weather === 'rain' || s.weather === 'snow'
+      const fps = software ? (wet ? 10 : 0) : wet ? 30 : 14
       if (!s.original && !reduced.matches && !document.hidden && now - last > 1000 / fps) {
         if (canvas.offsetWidth) draw()
         last = now
@@ -96,24 +107,23 @@ export function Scenery({ state, frame, setFrame, shutter, ready, hideControls, 
       draw()
     }
     raf = requestAnimationFrame(loop)
-    const restore = () => retry((v) => v + 1)
     const loss = (e: Event) => {
       e.preventDefault()
-      fail(true)
+      ready(null)
+      setLoaded(null)
+      setSoftware(true)
     }
     canvas.addEventListener('webglcontextlost', loss)
-    canvas.addEventListener('webglcontextrestored', restore)
     return () => {
       paused = true
       cancelAnimationFrame(raf)
       observer.disconnect()
+      canvas.removeEventListener('webglcontextlost', loss)
       ctx.dispose()
       renderer.current = null
       shutter.current = null
-      canvas.removeEventListener('webglcontextlost', loss)
-      canvas.removeEventListener('webglcontextrestored', restore)
     }
-  }, [shutter, revision])
+  }, [shutter, revision, software, ready])
   useEffect(() => {
     const img = new Image()
     const id = state.spot
@@ -152,7 +162,7 @@ export function Scenery({ state, frame, setFrame, shutter, ready, hideControls, 
     return () => {
       cancelled = true
     }
-  }, [file, ready, state.spot, canvasRef, revision])
+  }, [file, ready, state.spot, canvasRef, revision, software])
   useEffect(() => {
     if (loaded === file && active) repaint.current()
   }, [state, file, loaded, active])
@@ -213,9 +223,10 @@ export function Scenery({ state, frame, setFrame, shutter, ready, hideControls, 
       style={{ backgroundImage: 'url(' + sceneFile(state.spot, state.season, true) + ')' }}
     >
       <canvas
+        key={String(software) + revision}
         ref={canvasRef}
         className={loaded && !failed ? 'visible' : ''}
-        aria-label="湖区风景，可拖动或缩放"
+        aria-label="景观画面，可拖动或缩放"
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

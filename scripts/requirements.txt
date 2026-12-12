@@ -6,3 +6,5 @@ pyproj>=3.6,<3.9
 networkx>=3.4,<3.6
 requests>=2.32,<3
 opencv-python-headless>=4.8,<4.12
+tifffile>=2023.4.12,<2026
+imagecodecs>=2023.3.16,<2025

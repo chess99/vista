@@ -1,22 +1,31 @@
 import {
-  initialTrip,
   keys,
   weatherLabels,
-  spots,
-  trails,
-  campInfo,
   type Trip,
   sceneInfo,
-  bySa,
-  bySa3,
+  licenceName,
   ridgeRefs,
   getSource,
 } from './data/place.ts'
-import type { Frame, Ratio } from './engine/framing.ts'
+import { destinations, restoreId } from './data/catalog.ts'
+import { ratios, type Frame, type Ratio } from './engine/framing.ts'
 import { formatTime } from './sun.ts'
 
-export const localKeys = { trip: 'vista.trip.v1', plans: 'vista.plans.v1' }
-export type Plan = { id: string; trip: Trip; frame: Frame; name: string }
+export const localKeys = {
+  trip: 'vista.trip.v1',
+  legacyPlans: 'vista.plans.v1',
+  plans: 'vista.plans.v2',
+  library: 'vista.world.v2',
+  journeys: 'vista.journeys.v2',
+}
+export type Plan = {
+  id: string
+  trip: Trip
+  frame: Frame
+  name: string
+  ratio?: Ratio
+  exposure?: number
+}
 export type Picture = {
   id: string
   created: number
@@ -26,27 +35,55 @@ export type Picture = {
   exposure: number
   image: Blob
 }
-export function isTrip(v: unknown): v is Trip {
-  if (typeof v !== 'object' || !v) return false
-  const t = v as Trip
+export function validDate(date: unknown): date is string {
   return (
+    typeof date === 'string' &&
+    /^20\d\d-\d\d-\d\d$/.test(date) &&
+    Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0, 10) === date
+  )
+}
+export function isTrip(v: unknown): v is Trip {
+  if (!v || typeof v !== 'object') return false
+  const t = v as Trip
+  const id = restoreId(t.destination)
+  if (!id) return false
+  const d = destinations[id]
+  return (
+    t.version === d.version &&
     (t.buffer === undefined || [0, 15, 30, 45].includes(t.buffer)) &&
-    keys(spots).includes(t.spot) &&
-    keys(trails).includes(t.trail) &&
+    d.spots.includes(t.spot) &&
+    d.trails.includes(t.trail) &&
     keys(weatherLabels).includes(t.weather) &&
-    (t.camp === null || keys(campInfo).includes(t.camp)) &&
+    (t.camp === null || d.stays.includes(t.camp)) &&
+    (!t.nights || (Array.isArray(t.nights) && t.nights.every((n) => d.stays.includes(n)))) &&
     Number.isInteger(t.minute) &&
     t.minute >= 0 &&
     t.minute < 1440 &&
-    typeof t.date === 'string' &&
-    /^20\d\d-\d\d-\d\d$/.test(t.date) &&
-    Number.isFinite(Date.parse(t.date)) &&
-    new Date(t.date).toISOString().slice(0, 10) === t.date
+    validDate(t.date)
   )
 }
-function read(key: string) {
+export function migrateTrip(input: unknown): Trip | null {
+  if (!input || typeof input !== 'object') return null
+  const migrated = 'destination' in input ? input : { ...input, destination: 'lake', version: 1 }
+  return isTrip(migrated) ? migrated : null
+}
+export function validFrame(f: unknown): f is Frame {
+  if (!f || typeof f !== 'object') return false
+  const frame = f as Frame
+  return (
+    [frame.x, frame.y, frame.zoom].every(Number.isFinite) &&
+    frame.zoom >= 1 &&
+    frame.zoom <= 4 &&
+    frame.x >= 0 &&
+    frame.x <= 1 &&
+    frame.y >= 0 &&
+    frame.y <= 1
+  )
+}
+export function read(key: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') as unknown
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
   } catch {
     return null
   }
@@ -59,24 +96,16 @@ export function writeLocal(key: string, value: unknown) {
     return false
   }
 }
-export function getTrip() {
-  const raw = read(localKeys.trip)
-  return isTrip(raw) ? raw : initialTrip
-}
 export function getPlans(): Plan[] {
-  const items = read(localKeys.plans)
-  return Array.isArray(items)
-    ? items.filter(
-        (i) =>
-          i &&
-          isTrip(i.trip) &&
-          typeof i.name === 'string' &&
-          i.frame &&
-          Number.isFinite(i.frame.zoom) &&
-          Number.isFinite(i.frame.x) &&
-          Number.isFinite(i.frame.y),
-      )
-    : []
+  const stored = read(localKeys.plans)
+  const source = stored ?? read(localKeys.legacyPlans)
+  if (!Array.isArray(source)) return []
+  return source.flatMap((item) => {
+    const t = migrateTrip(item?.trip)
+    if (!t || typeof item.id !== 'string' || typeof item.name !== 'string' || !validFrame(item.frame))
+      return []
+    return [{ ...item, trip: t }]
+  })
 }
 let database: Promise<IDBDatabase> | undefined
 function db() {
@@ -107,12 +136,18 @@ type StoredPicture = Omit<Picture, 'image'> & { image: ArrayBuffer | Blob }
 export async function readPhotos(): Promise<Picture[]> {
   const photos = await usePhotos<StoredPicture[]>('readonly', (s) => s.getAll())
   return photos
-    .filter((p) => p && isTrip(p.trip) && p.frame && p.image)
+    .flatMap((p) => {
+      const trip = migrateTrip(p?.trip)
+      if (!trip || !validFrame(p.frame) || !p.image || !Object.hasOwn(ratios, p.ratio)) return []
+      return [
+        {
+          ...p,
+          trip,
+          image: p.image instanceof Blob ? p.image : new Blob([p.image], { type: 'image/jpeg' }),
+        },
+      ]
+    })
     .sort((a, b) => b.created - a.created)
-    .map((p) => ({
-      ...p,
-      image: p.image instanceof Blob ? p.image : new Blob([p.image], { type: 'image/jpeg' }),
-    }))
 }
 export async function addPhoto(photo: Picture) {
   const bytes = await photo.image.arrayBuffer()
@@ -122,18 +157,19 @@ export const removePhoto = (id: string) => usePhotos('readwrite', (s) => s.delet
 
 export function photoLicense(spot: Trip['spot']) {
   const meta = sceneInfo[spot]
-  const name = meta.license === bySa3 ? 'CC BY-SA 3.0' : 'CC BY-SA 4.0'
-  const source = meta.file
+  const credit = meta.file
     ? meta.author + ' ' + getSource(meta.file)
-    : 'ImageGen, references ' +
-      ridgeRefs.map((r) => r.author + ' ' + r.url + ' ' + r.license).join(' / ')
+    : spot === 'ridge'
+      ? 'ImageGen, references ' +
+        ridgeRefs.map((r) => r.author + ' ' + r.url + ' ' + r.license).join(' / ')
+      : 'ImageGen based on 3D terrain. Contains modified Copernicus Sentinel data 2025 and Copernicus DEM GLO-30.'
   return (
     'Alpine Vista | simulated lighting, weather, seasons and crop | ' +
-    source +
+    credit +
     ' | ' +
-    name +
+    licenceName(spot) +
     ' ' +
-    (meta.license || bySa)
+    meta.license
   )
 }
 export function xml(s: string) {
@@ -148,7 +184,13 @@ export function xml(s: string) {
 export function creditJpeg(blob: Blob, t: Trip) {
   const note = xml(photoLicense(t.spot))
   const title = xml(
-    sceneInfo[t.spot].name + ' · 厄希嫩湖模拟取景 ' + t.date + ' ' + formatTime(t.minute),
+    sceneInfo[t.spot].name +
+      ' · ' +
+      destinations[t.destination].title +
+      '模拟取景 ' +
+      t.date +
+      ' ' +
+      formatTime(t.minute),
   )
   const data = new TextEncoder().encode(
     'http://ns.adobe.com/xap/1.0/\0' +

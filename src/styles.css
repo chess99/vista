@@ -19,6 +19,10 @@
   unicode-range: U+5AE9;
   font-display: swap;
 }
+.runtime {
+  height: 100dvh;
+  width: 100%;
+}
 :root {
   font-family:
     'Manrope Variable', 'PingFang SC', 'Noto Sans SC VF', 'Microsoft YaHei UI', 'Microsoft YaHei',

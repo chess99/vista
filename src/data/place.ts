@@ -1,13 +1,17 @@
 import { asset } from '../assets.ts'
-import source from './region.json' with { type: 'json' }
-
-export type SpotId = keyof typeof source.spots
-export type TrailId = keyof typeof source.trails
-export type CampId = 'rendezvous' | 'kisc'
-export type PoiId = keyof typeof source.pois
+import type source from './region.json'
+import { areaOf, defaultTrip, destinations, geoPath, trailArea, type AreaId } from './catalog.ts'
+import { chinaViews, chinaTrails, chinaStays } from './asia.ts'
+export type SpotId = keyof typeof source.spots | keyof typeof chinaViews
+export type TrailId = keyof typeof source.trails | keyof typeof chinaTrails
+export type CampId = 'rendezvous' | 'kisc' | keyof typeof chinaStays
+export type PoiId = string
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
-export type Weather = 'clear' | 'cloud' | 'fog' | 'rain' | 'snow'
+export type Weather = 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'sea'
 export interface Trip {
+  destination: AreaId
+  version: number
+  nights?: CampId[]
   date: string
   minute: number
   weather: Weather
@@ -23,22 +27,113 @@ export interface Place {
   lat: number
   lon: number
 }
-export const region = source
-export const spots = source.spots
-export const trails = source.trails
-export const pois = source.pois
-export const initialTrip: Trip = {
-  date: '2027-07-18',
-  minute: 1242,
-  weather: 'clear',
-  spot: 'ridge',
-  trail: 'panorama',
-  camp: null,
+export interface Observation extends Place {
+  horizon: number[]
+  bands?: Observation[]
+  sight?: { elevations: number[]; obstruction: number }
 }
+export type Gap = { index: number; at: number; span: number }
+export interface Trail {
+  length: number
+  up: number
+  down: number
+  high: number
+  low: number
+  stops: number[]
+  points: number[][]
+  osmWays: number[]
+  preview: boolean
+  gaps?: Gap[]
+}
+export interface Geography {
+  id?: AreaId
+  version?: number
+  spots: Record<string, Observation>
+  pois: Record<string, Place & { horizon?: number[]; bands?: Observation[] }>
+  trails: Record<string, Trail>
+  grid?: { span: number; side: number; ratio: number; offset: number }
+}
+// 地点包只读追加。稳定且全局唯一的资源键让旧照片、行程和当前场景能同时引用不同地区。
+export const spots = Object.create(null) as Record<SpotId, Observation>
+export const pois = Object.create(null) as Geography['pois']
+export const trails = Object.create(null) as Record<TrailId, Trail>
+const loaded = new Set<AreaId>()
+export const hasRegion = (id: AreaId) => loaded.has(id)
+export function registerRegion(id: AreaId, data: Geography) {
+  if (loaded.has(id)) return
+  const d = destinations[id],
+    grid = d.terrain
+  const invalid = () => {
+    throw new Error('地点包与目录不一致 · ' + d.title)
+  }
+  if (
+    id !== 'lake' &&
+    (data.id !== id ||
+      data.version !== d.version ||
+      !data.grid ||
+      data.grid.side !== grid.side ||
+      data.grid.span !== grid.span ||
+      data.grid.ratio !== grid.ratio ||
+      data.grid.offset !== grid.offset)
+  )
+    invalid()
+  if (
+    !data.pois[d.subject] ||
+    d.stays.some((k) => !data.pois[k]) ||
+    Object.keys(data.spots).length !== d.spots.length ||
+    Object.keys(data.trails).length !== d.trails.length
+  )
+    invalid()
+  for (const key of d.spots) {
+    const p = data.spots[key]
+    if (
+      !p ||
+      spots[key] ||
+      p.horizon.length !== 360 ||
+      !p.horizon.every(Number.isFinite) ||
+      !Number.isFinite(p.lat + p.lon + p.alt)
+    )
+      invalid()
+  }
+  for (const key of d.trails) {
+    const r = data.trails[key]
+    if (
+      !r ||
+      trails[key] ||
+      r.points.length < 2 ||
+      r.length <= 0 ||
+      !r.points.every((p) => p.length >= 4 && p.every(Number.isFinite)) ||
+      (!r.preview && id !== 'lake')
+    )
+      invalid()
+  }
+  if (Object.keys(data.pois).some((k) => k in pois)) invalid()
+  Object.assign(spots, data.spots)
+  Object.assign(pois, data.pois)
+  Object.assign(trails, data.trails)
+  loaded.add(id)
+}
+export async function loadRegion(id: AreaId, signal?: AbortSignal) {
+  if (loaded.has(id)) return
+  const result = await fetch(asset(geoPath(id, 'region.json')), { signal })
+  if (!result.ok) throw Error('无法读取地点数据')
+  const data = (await result.json()) as Geography
+  signal?.throwIfAborted()
+  registerRegion(id, data)
+}
+export const initialTrip = defaultTrip('lake')
 export const seasons = { spring: '春季', summer: '夏季', autumn: '秋季', winter: '冬季' }
 export const seasonDates = { spring: '05-23', summer: '07-18', autumn: '10-10', winter: '01-15' }
-export const weatherLabels = { clear: '晴朗', cloud: '多云', fog: '薄雾', rain: '小雨', snow: '飘雪' }
+export const weatherLabels = {
+  clear: '晴朗',
+  cloud: '多云',
+  fog: '薄雾',
+  sea: '云海',
+  rain: '小雨',
+  snow: '飘雪',
+}
 export const campInfo = {
+  ...chinaStays,
   rendezvous: {
     name: '山谷营地',
     local: 'Camping Rendez-vous',
@@ -55,6 +150,7 @@ export const campInfo = {
   },
 }
 export const trailInfo = {
+  ...chinaTrails,
   direct: {
     name: '湖岸直达线',
     local: 'Direttissima',
@@ -127,6 +223,7 @@ export const ridgeRefs = [
   { author: 'Jean Schmitt', url: getSource('Oeschinensee_at_sunset.jpg'), license: bySa },
 ]
 export const sceneInfo = {
+  ...chinaViews,
   ridge: {
     name: '北岭全景',
     local: 'Heuberg Panorama',
@@ -200,9 +297,23 @@ export const sceneInfo = {
     hint: '在西南岸寻找平静水面。用水平线平分画面，拍下峭壁和倒影。',
   },
 }
-export function sceneFile(id: SpotId, season: string, small = false) {
+export function scenePath(id: SpotId, season: string, small = false) {
+  const area = areaOf(id).id
   const variant = id === 'ridge' && season !== 'summer' ? '-' + season : ''
-  return asset('views/' + id + variant + (small ? '-sm' : '') + '.webp')
+  const prefix = area === 'lake' ? 'views/' : 'packs/' + area + '/'
+  return prefix + id + variant + (small ? '-sm' : '') + '.webp'
+}
+export function sceneFile(id: SpotId, season: string, small = false) {
+  return asset(scenePath(id, season, small))
+}
+export function licenceName(id: SpotId) {
+  const licence = sceneInfo[id].license
+  if (!licence) return '地形参考生成'
+  const version = licence.split('/').filter(Boolean).at(-1)
+  return (licence.includes('by-sa') ? 'CC BY-SA ' : 'CC BY ') + version
+}
+export function aerialUrl(id: AreaId, filename: string) {
+  return asset(geoPath(id, filename))
 }
 export const keys = <T extends object>(obj: T) => Object.keys(obj) as Array<keyof T>
 export const formatAlt = (n: number) => n.toLocaleString('en-US') + ' m'
@@ -222,8 +333,23 @@ export function atDistance(id: TrailId, distance: number) {
     if (line[mid][3] < distance) low = mid + 1
     else high = mid
   }
-  const [x, z, alt, m, lat, lon] = line[low]
-  return { x, z, alt, m, lat, lon }
+  // 位移在相邻路点间插值。断开的片段共享累计里程，不能在缺口中插值。
+  const current = line[low],
+    prev = line[Math.max(0, low - 1)]
+  const t =
+    current[3] > prev[3] ? Math.min(1, Math.max(0, (distance - prev[3]) / (current[3] - prev[3]))) : 1
+  const interp = (i: number) => prev[i] + (current[i] - prev[i]) * t
+  const [clon, clat] = trailArea(id).terrain.center
+  const x = interp(0),
+    z = interp(1)
+  return {
+    x,
+    z,
+    alt: interp(2),
+    m: interp(3),
+    lat: current.length > 4 ? interp(4) : clat - z / 111200,
+    lon: current.length > 4 ? interp(5) : clon + x / (111200 * Math.cos((clat * Math.PI) / 180)),
+  }
 }
 export function trailDistance(id: TrailId, place: Place) {
   let closest = Infinity,

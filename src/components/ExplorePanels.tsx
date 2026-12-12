@@ -32,9 +32,9 @@ import {
   duration,
   formatAlt,
   getSource,
-  keys,
   km,
   links,
+  licenceName,
   mapsUrl,
   notice,
   pois,
@@ -76,13 +76,21 @@ export function GpxButton({ compact = false }: { compact?: boolean }) {
 function Elevation({ id }: { id: TrailId }) {
   const a = useApp()
   const { points, length, high, low } = trails[id]
-  const line = points.filter((_, i) => i % 3 === 0 || i === points.length - 1)
-  const path = line
-    .map(
-      ([, , alt, d]) =>
-        ((d / length) * 300).toFixed(2) + ',' + (5 + ((high - alt) / (high - low)) * 54).toFixed(2),
-    )
-    .join(' ')
+  const gaps = trails[id].gaps ?? []
+  const split = [0, ...gaps.map((g) => g.index), points.length]
+  const paths = split.slice(0, -1).map((first, i) => {
+    const part = points.slice(first, split[i + 1])
+    const path = part
+      .filter((_, i) => i % 3 === 0 || i === part.length - 1)
+      .map(
+        ([, , alt, d]) =>
+          ((d / length) * 300).toFixed(2) +
+          ',' +
+          (5 + ((high - alt) / Math.max(1, high - low)) * 54).toFixed(2),
+      )
+      .join(' ')
+    return { path, start: (part[0][3] / length) * 300, end: (part[part.length - 1][3] / length) * 300 }
+  })
   const [hover, setHover] = useState<number | null>(null)
   const pos = hover ?? a.walk
   const p = pos === null ? null : atDistance(id, pos * length)
@@ -112,14 +120,35 @@ function Elevation({ id }: { id: TrailId }) {
               strokeDasharray="2 4"
             />
           ))}
-          <polygon points={'0,66 ' + path + ' 300,66'} stroke="none" fill="url(#elevation)" />
-          <polyline
-            points={path}
-            fill="none"
-            stroke="var(--gold)"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
+          {paths.map(({ path, start, end }, index) => (
+            <g key={index}>
+              <polygon
+                points={start + ',66 ' + path + ' ' + end + ',66'}
+                stroke="none"
+                fill="url(#elevation)"
+              />
+              <polyline
+                points={path}
+                fill="none"
+                stroke="var(--gold)"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </g>
+          ))}
+          {gaps.map((g) => (
+            <line
+              key={g.index}
+              x1={(g.at / length) * 300}
+              y1="0"
+              x2={(g.at / length) * 300}
+              y2="66"
+              stroke="#e79a84"
+              strokeWidth="4"
+            >
+              <title>缺口 {g.span} 米</title>
+            </line>
+          ))}
         </svg>
         {p && (
           <span className="profile-pointer" style={{ left: (pos ?? 0) * 100 + '%' }}>
@@ -127,7 +156,7 @@ function Elevation({ id }: { id: TrailId }) {
           </span>
         )}
         <input
-          aria-label="徒步进度"
+          aria-label={a.area.activity === 'road' ? '公路进度' : '徒步进度'}
           type="range"
           min="0"
           max="1000"
@@ -156,13 +185,17 @@ export function TrailsPanel() {
   const id = a.trip.trail,
     track = trails[id],
     info = trailInfo[id]
+  const road = a.area.activity === 'road',
+    kora = a.area.activity === 'kora',
+    lake = a.area.id === 'lake'
   const segment = track.stops.filter((n) => n <= (a.walk ?? 0) * track.length).length - 1
+  const title = road ? '公路漫游' : kora ? '转山外环' : '徒步路线'
   return (
-    <aside className="side-sheet glass trails-panel" aria-label="徒步路线面板">
-      <SheetHeading label="徒步路线" icon={<Route />} />
+    <aside className="side-sheet glass trails-panel" aria-label={title + '面板'}>
+      <SheetHeading label={title} icon={<Route />} />
       <div className="sheet-scroll">
         <div className="route-list">
-          {keys(trails).map((key) => {
+          {a.area.trails.map((key) => {
             const item = trailInfo[key],
               data = trails[key]
             return (
@@ -179,11 +212,27 @@ export function TrailsPanel() {
                 <span className="route-copy">
                   <strong>
                     {item.name}
-                    {data.preview && <em>仅预演</em>}
+                    {data.preview && lake && <em>仅预演</em>}
                   </strong>
                   <small>
-                    {item.type}
-                    <i /> {km(data.length)} <i /> {duration(item.minutes)}
+                    {key === 'kora' ? '已记录' : item.type}
+                    <i /> {km(data.length)}
+                    {item.minutes > 0 ? (
+                      <>
+                        <i />
+                        {duration(item.minutes)}
+                      </>
+                    ) : key === 'tunnel' ? (
+                      <>
+                        <i />
+                        地面投影
+                      </>
+                    ) : (
+                      <>
+                        <i />
+                        {data.low} – {data.high} m
+                      </>
+                    )}
                   </small>
                 </span>
                 <span className="difficulty">{item.level}</span>
@@ -191,28 +240,56 @@ export function TrailsPanel() {
             )
           })}
         </div>
-        <div className="stats">
-          <span>
-            <Footprints />
-            {km(track.length)}
-          </span>
-          <span>
-            <TrendingUp />
-            爬升 {track.up} m
-          </span>
-          <span>
-            <Clock3 />
-            {duration(info.minutes)}
-          </span>
-        </div>
-        <Elevation id={id} />
+        {id === 'tunnel' ? (
+          <div className="tunnel-hint">
+            <span>地下路段 · 无内部高程数据</span>
+            <b>投影 {km(track.length)}</b>
+          </div>
+        ) : (
+          <>
+            <div className="stats">
+              <span>
+                <Footprints />
+                {km(track.length)}
+              </span>
+              <span>
+                <TrendingUp />
+                爬升 {track.up} m
+              </span>
+              <span>
+                {info.minutes > 0 ? (
+                  <>
+                    <Clock3 />
+                    {duration(info.minutes)}
+                  </>
+                ) : (
+                  <>下降 {track.down} m</>
+                )}
+              </span>
+            </div>
+            <Elevation id={id} />
+          </>
+        )}
         {a.walk !== null && (
           <div className="walk-progress">
             <span>
               <Flag size={13} />
-              {info.waypoints[Math.max(0, segment)]}
+              {a.walk < 0.01
+                ? info.waypoints[0]
+                : a.walk >= 1
+                  ? info.waypoints.at(-1)
+                  : lake
+                    ? info.waypoints[Math.max(0, segment)]
+                    : km(a.walk * track.length)}
             </span>
             <small>{Math.round(a.walk * 100)}%</small>
+            <button
+              className="route-speed"
+              aria-label="预演速度"
+              onClick={() => a.setPace(a.pace === 1 ? 2 : a.pace === 2 ? 0.5 : 1)}
+            >
+              {a.pace}×
+            </button>
             <IconButton
               label="从起点重新预演"
               onClick={() => {
@@ -226,17 +303,43 @@ export function TrailsPanel() {
             </IconButton>
           </div>
         )}
-        {track.preview && (
+        {!!track.gaps?.length && (
+          <div className="warning">
+            <TriangleAlert />
+            北坡路网缺口约 {track.gaps[0].span} 米，里程不计缺口。预演将在此暂停。
+          </div>
+        )}
+        {track.preview && lake && (
           <div className="warning">
             <TriangleAlert />
             {notice}
           </div>
         )}
         <p className="copy">{info.detail}</p>
-        <div className="sheet-links">
-          <External href={links.live}>开放状态</External>
-          <External href={links.lift}>缆车时刻</External>
-        </div>
+        {lake ? (
+          <div className="sheet-links">
+            <External href={links.live}>开放状态</External>
+            <External href={links.lift}>缆车时刻</External>
+          </div>
+        ) : (
+          <>
+            {road && (
+              <div className="map-legend">
+                <i />
+                垭口老路 <i />
+                隧道投影
+              </div>
+            )}
+            <p className="fine">{a.area.rules}</p>
+            <button
+              className="text-link route-more"
+              onClick={() => a.showPanel(road ? 'shoot' : kora ? 'camps' : 'spots')}
+            >
+              {road ? '山口地标' : kora ? '安排过夜地' : '沿线取景'}
+              <ChevronRight size={14} />
+            </button>
+          </>
+        )}
       </div>
       <div className="sheet-footer">
         <button
@@ -274,7 +377,13 @@ export function TrailsPanel() {
         >
           <Navigation2 size={16} />
         </IconButton>
-        <GpxButton compact />
+        {lake ? (
+          <GpxButton compact />
+        ) : (
+          <button className="secondary" onClick={() => a.world.add(a.shot)}>
+            加入旅程
+          </button>
+        )}
       </div>
     </aside>
   )
@@ -292,7 +401,7 @@ export function CampsPanel() {
           厄希嫩湖和坎德施泰格全境禁止野营。请在指定营地过夜，入住前向营地确认开放期和余位。
         </div>
         <div className="camp-list">
-          {keys(campInfo).map((key) => {
+          {a.area.stays.map((key) => {
             const p = pois[key],
               info = campInfo[key]
             const d = Math.round(Math.hypot(p.x - pois.lower.x, p.z - pois.lower.z))
@@ -367,7 +476,7 @@ export function SpotsPanel() {
       <SheetHeading label="摄影机位" icon={<Aperture />} />
       <div className="sheet-scroll">
         <div className="spot-grid">
-          {keys(spots).map((key) => (
+          {a.area.spots.map((key) => (
             <button
               className="spot-tile"
               key={key}
@@ -386,7 +495,7 @@ export function SpotsPanel() {
         </div>
         <div className="spot-caption">
           <strong>{meta.name}</strong>
-          <em>{id === 'ridge' ? '模拟全景' : '实拍基底'}</em>
+          <em>{!meta.file ? '模拟景观' : '实拍基底'}</em>
           <span>
             <MountainSnow size={14} />
             {formatAlt(pos.alt)}
@@ -394,6 +503,15 @@ export function SpotsPanel() {
         </div>
         <p className="copy">{meta.hint}</p>
         <SunTimes />
+        {a.peak && (
+          <div className="direct-light">
+            <span>
+              <MountainSnow size={14} />
+              {a.peak.name}初照
+            </span>
+            <strong>{a.peak.first === null ? '—' : formatTime(a.peak.first)}</strong>
+          </div>
+        )}
         <div className="direct-light">
           <span>
             <Sun size={14} />
@@ -421,9 +539,7 @@ export function SpotsPanel() {
         {meta.file && (
           <div className="source-line">
             <External href={getSource(meta.file)}>© {meta.author}</External> ·{' '}
-            <External href={meta.license}>
-              CC BY-SA {meta.license.includes('3.0') ? '3.0' : '4.0'}
-            </External>
+            <External href={meta.license}>{licenceName(id)}</External>
           </div>
         )}
         <button className="text-link source-line" onClick={() => a.showPanel('info')}>

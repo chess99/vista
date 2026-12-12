@@ -7,6 +7,11 @@ import {
   Camera,
   Check,
   ChevronRight,
+  ChevronDown,
+  BedDouble,
+  Heart,
+  CarFront,
+  Focus,
   Compass,
   Eye,
   EyeOff,
@@ -28,8 +33,17 @@ import {
   X,
 } from 'lucide-react'
 import { useApp, type Panel } from '../useJourney'
-import { coord, formatAlt, pois, sceneInfo, spots, trails, type Place } from '../data/place'
-import { asset } from '../assets'
+import {
+  coord,
+  formatAlt,
+  pois,
+  sceneInfo,
+  spots,
+  trails,
+  type SpotId,
+  type TrailId,
+  aerialUrl,
+} from '../data/place'
 import { bound } from '../sun'
 
 export function Brand() {
@@ -75,19 +89,47 @@ export function IconButton({
 }
 export function Header() {
   const a = useApp()
-  const nav = [
+  const road = a.area.activity === 'road'
+  const nav: Array<{ key: Panel; label: string; icon: typeof Compass }> = [
     { key: null, label: '自由漫游', icon: Compass },
-    { key: 'trails', label: '徒步路线', icon: Route },
-    { key: 'camps', label: '露营地', icon: Tent },
+    {
+      key: 'trails',
+      label: road ? '公路漫游' : a.area.activity === 'kora' ? '转山外环' : '徒步路线',
+      icon: road ? CarFront : Route,
+    },
+    {
+      key: a.area.id === 'lake' || a.area.id === 'kailash' ? 'camps' : 'shoot',
+      label:
+        a.area.id === 'lake'
+          ? '露营地'
+          : a.area.id === 'kailash'
+            ? '过夜地'
+            : road
+              ? '山口地形'
+              : '追光计划',
+      icon: a.area.id === 'lake' ? Tent : a.area.id === 'kailash' ? BedDouble : Focus,
+    },
     { key: 'spots', label: '摄影机位', icon: Aperture },
-  ] as const
+  ]
   function open(id: Panel) {
     if (!id) a.go('scenic')
     else a.showPanel(a.panel === id ? null : id)
   }
   return (
     <header className="topbar">
-      <Brand />
+      <div className="world-brand">
+        <Brand />
+        <button
+          className="open-atlas"
+          aria-label="切换目的地"
+          title="目的地地图集"
+          onClick={a.world.open}
+        >
+          <Globe2 size={16} />
+          <span>{a.area.marker}</span>
+          <ChevronDown size={14} />
+        </button>
+      </div>
       <nav className="tabs glass" aria-label="探索方式">
         {nav.map(({ key, label, icon: Icon }) => {
           const active = key === null ? a.mode === 'scenic' && a.panel !== 'spots' : a.panel === key
@@ -137,32 +179,44 @@ export function Swiss() {
   return <i className="swiss" aria-label="瑞士" />
 }
 export function PlaceTitle() {
-  const { trip, showPanel } = useApp()
+  const { trip, area, world, showPanel } = useApp()
+  const poi = pois[area.subject]
+  const liked = world.library.hearts.includes(area.id)
   return (
     <section className="place-title">
-      <button onClick={() => showPanel('info')} className="kicker" aria-label="了解厄希嫩湖">
-        <Swiss />
-        瑞士 <span>·</span> 伯尔尼高地 <Info size={14} />
+      <button onClick={() => showPanel('info')} className="kicker" aria-label={'了解' + area.title}>
+        {area.id === 'lake' ? <Swiss /> : <MapPin size={14} />}
+        {area.region}
+        <Info size={14} />
       </button>
       <div className="names">
-        <h1>厄希嫩湖</h1>
-        <i lang="de">Oeschinensee</i>
+        <h1>{area.title}</h1>
+        <i>{area.local}</i>
       </div>
       <div className="facts">
         <span>
           <MountainSnow />
-          {formatAlt(pois.lake.alt)}
+          {formatAlt(poi.alt)}
         </span>
         <i />
         <span>
           <MapPin />
-          {coord(pois.lake)}
+          {coord(poi)}
         </span>
+        <button
+          className="spot-heart"
+          aria-label={liked ? '取消想去' : '想去'}
+          aria-pressed={liked}
+          onClick={() => world.favorite(area.id)}
+        >
+          <Heart size={15} fill={liked ? 'currentColor' : 'none'} />
+        </button>
       </div>
       {trip.spot !== 'ridge' && (
         <button className="current-spot" onClick={() => showPanel('spots')}>
           <Camera size={15} />
           {sceneInfo[trip.spot].name}
+          {area.id === 'kongque' && <small>模拟景观</small>}
           <ChevronRight size={15} />
         </button>
       )}
@@ -244,16 +298,26 @@ export function Tools() {
               <div className="layer-menu pop glass" data-pop>
                 {(
                   [
-                    ['徒步路线', a.mapRoute, a.setMapRoute],
+                    [
+                      a.area.activity === 'road'
+                        ? '公路线形'
+                        : a.area.activity === 'kora'
+                          ? '转山外环'
+                          : '徒步路线',
+                      a.mapRoute,
+                      a.setMapRoute,
+                    ],
                     ['摄影机位', a.mapSpots, a.setMapSpots],
-                    ['露营地', a.mapCamps, a.setMapCamps],
+                    [a.area.id === 'lake' ? '露营地' : '住宿区域', a.mapCamps, a.setMapCamps],
                   ] as const
-                ).map(([name, v, fn]) => (
-                  <button className="line-choice" key={name} aria-pressed={v} onClick={() => fn(!v)}>
-                    {name}
-                    {v && <Check size={16} />}
-                  </button>
-                ))}
+                )
+                  .filter((_, i) => i !== 2 || a.area.stays.length > 0)
+                  .map(([name, v, fn]) => (
+                    <button className="line-choice" key={name} aria-pressed={v} onClick={() => fn(!v)}>
+                      {name}
+                      {v && <Check size={16} />}
+                    </button>
+                  ))}
               </div>
             )}
           </div>
@@ -286,80 +350,65 @@ export function Tools() {
     </div>
   )
 }
-export function Relief({
-  kind = 'mini',
-  center,
-}: {
-  kind?: 'mini' | 'trail' | 'camp' | 'overview'
-  center?: Place
-}) {
-  const { trip, bearing } = useApp()
-  const spot = spots[trip.spot]
-  const line = trails[trip.trail].points
-  const isValley = kind === 'camp'
-  const vb = center
-    ? [center.x - 1050, center.z - 660, 2100, 1320]
-    : isValley
-      ? [-4050, -1540, 3700, 3100]
-      : kind === 'overview'
-        ? [-3900, -2600, 6300, 4250]
-        : [-1610, -2200, 3940, 2660]
-  const path = line
-    .filter((_, i) => i % 4 === 0 || i === line.length - 1)
-    .map(([x, z]) => x + ',' + z)
-    .join(' ')
+export function trackPath(id: TrailId) {
+  const line = trails[id]
+  const breaks = new Set(line.gaps?.map((g) => g.index) ?? [])
+  return line.points.map(([x, z], i) => (!i || breaks.has(i) ? 'M' : 'L') + x + ',' + z).join('')
+}
+export function Relief() {
+  const { trip, bearing, area } = useApp()
+  const spot = spots[trip.spot],
+    line = trails[trip.trail].points
+  const [x, z, w, h] = area.terrain.relief
+  const vb =
+    area.id === 'lake'
+      ? [-1610, -2200, 3940, 2660]
+      : area.id === 'kongque'
+        ? [-4060, -2940, 8000, 5840]
+        : [x, z, w, h]
+  const path = trackPath(trip.trail)
+  const size = vb[2] / 3940
   return (
-    <svg
-      className="relief"
-      viewBox={vb.join(' ')}
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <image x="-4000" y="-2800" width="6400" height="4000" href={asset('geo/relief.webp')} />
-      {!isValley && (
-        <>
-          <polyline
-            points={path}
-            strokeWidth="4.5"
-            stroke="#2e2721"
-            fill="none"
-            strokeOpacity=".7"
-            vectorEffect="non-scaling-stroke"
-            strokeLinejoin="round"
-          />
-          <polyline
-            points={path}
-            strokeWidth="2.45"
-            stroke="#ffcb71"
-            fill="none"
-            vectorEffect="non-scaling-stroke"
-            strokeLinejoin="round"
-          />
-          <circle
-            cx={line[0][0]}
-            cy={line[0][1]}
-            r="50"
-            stroke="#fff8e6"
-            strokeWidth="25"
-            fill="#273b33"
-          />
-        </>
-      )}
-      {!isValley && (
-        <g transform={'translate(' + spot.x + ' ' + spot.z + ') rotate(' + bearing + ')'}>
-          <path d="M0 0 -320 -622Q0 -780 320 -622Z" fill="#ffdc85" opacity=".4" />
-          <circle r="169" fill="#fff7e0" opacity=".26" />
-          <circle r="90" fill="#fff" stroke="#293833" strokeWidth="19" />
-          <path d="M0 -58 43 41 0 22 -43 41Z" fill="#253931" />
-        </g>
-      )}
+    <svg className="relief" viewBox={vb.join(' ')} preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <image x={x} y={z} width={w} height={h} href={aerialUrl(area.id, 'relief.webp')} />
+      <g
+        strokeLinejoin="round"
+        fill="none"
+        strokeDasharray={trip.trail === 'tunnel' ? '5 4' : undefined}
+      >
+        <path d={path} strokeWidth="4" stroke="#20251dba" vectorEffect="non-scaling-stroke" />
+        <path
+          d={path}
+          strokeWidth="2"
+          stroke={trip.trail === 'tunnel' ? '#baedff' : '#ffcb71'}
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
+      <circle
+        cx={line[0][0]}
+        cy={line[0][1]}
+        r={50 * size}
+        stroke="#fff8e6"
+        strokeWidth={25 * size}
+        fill="#273b33"
+      />
+      <g
+        transform={
+          'translate(' + spot.x + ' ' + spot.z + ') rotate(' + bearing + ') scale(' + size + ')'
+        }
+      >
+        <path d="M0 0 -320 -622Q0 -780 320 -622Z" fill="#ffdc85" opacity=".45" />
+        <circle r="169" fill="#fff7e0" opacity=".26" />
+        <circle r="90" fill="#fff" stroke="#293833" strokeWidth="19" />
+        <path d="M0 -58 43 41 0 22 -43 41Z" fill="#253931" />
+      </g>
       {trip.camp && (
         <circle
           cx={pois[trip.camp].x}
           cy={pois[trip.camp].z}
-          r="72"
+          r={72 * size}
           stroke="white"
-          strokeWidth="25"
+          strokeWidth={25 * size}
           fill="#ffb95e"
         />
       )}
@@ -422,7 +471,9 @@ interface Pin {
   y: number
   title: string
   kind: 'peak' | 'camera' | 'water' | 'hut'
-  target?: 'shore' | 'lager' | 'heuberg' | 'ober' | 'reflection' | 'ridge'
+  target?: SpotId
+  poi?: string
+  panel?: Panel
   sub: string
   text?: string
 }
@@ -446,7 +497,112 @@ const cas = {
   sub: '东岸岩壁',
   text: '融雪汇入高山溪流，从石灰岩壁跌入湖中。丰水期通常在初夏，水量随当季融雪和降水变化。',
 } as const
-const pins: Record<string, Pin[]> = {
+const kawa = {
+  kind: 'peak',
+  poi: 'kawa',
+  title: '卡瓦格博',
+  sub: '6,740 m',
+  text: '梅里雪山主峰。可查看飞来寺与山顶的日照差，以及面向主峰的拍摄方位。',
+  panel: 'shoot',
+} as const
+const sacred = {
+  kind: 'peak',
+  poi: 'kangrinpoche',
+  title: '冈仁波齐峰',
+  sub: '6,638 m',
+  text: '外转线环绕山体，峰顶仅作为景物标记。',
+} as const
+const pins: Record<SpotId, Pin[]> = {
+  feilai: [
+    { ...kawa, x: 0.518, y: 0.433 },
+    { kind: 'camera', title: '主峰长焦', target: 'tele', x: 0.765, y: 0.53, sub: '105 mm 底图' },
+  ],
+  panoramic: [
+    { ...kawa, x: 0.507, y: 0.39 },
+    { kind: 'camera', title: '飞来寺晨光', target: 'feilai', x: 0.29, y: 0.49, sub: '日出' },
+  ],
+  tele: [{ ...kawa, x: 0.525, y: 0.258 }],
+  yubeng: [{ kind: 'camera', title: '雨崩冰湖', target: 'iceLake', x: 0.53, y: 0.67, sub: '切换机位' }],
+  iceLake: [
+    {
+      kind: 'water',
+      title: '冰湖观景区',
+      x: 0.56,
+      y: 0.8,
+      sub: '拍摄参考',
+      poi: 'iceLake',
+      text: '冰湖和周围积雪随季节变化，需确认步道开放情况。',
+    },
+  ],
+  mingyong: [
+    {
+      kind: 'water',
+      title: '明永冰川',
+      x: 0.39,
+      y: 0.56,
+      sub: '历史影像',
+      poi: 'mingyong',
+      text: '影像记录于 2009 年，冰舌位置与当前冰川边界可能不同。',
+    },
+  ],
+  passView: [
+    {
+      kind: 'hut',
+      x: 0.625,
+      y: 0.695,
+      title: '垭口老路',
+      sub: '公路漫游',
+      text: '从三维地形中辨认连续回头弯和隧道的不同走向。画面中的道路经过艺术化处理。',
+      panel: 'trails',
+    },
+  ],
+  tarn: [
+    {
+      kind: 'peak',
+      x: 0.57,
+      y: 0.32,
+      title: '孔雀山',
+      sub: '山脊',
+      text: '山顶和垭口是两个不同地点。',
+      poi: 'peacock',
+    },
+  ],
+  northFace: [{ ...sacred, x: 0.59, y: 0.3 }],
+  plain: [{ ...sacred, x: 0.554, y: 0.28 }],
+  westWall: [{ ...sacred, x: 0.397, y: 0.28 }],
+  mani: [
+    {
+      kind: 'hut',
+      x: 0.55,
+      y: 0.62,
+      title: '西侧山谷',
+      sub: '外转',
+      text: '经文石堆是藏地的信仰景观。请勿移动石块或干扰朝圣活动。',
+      panel: 'trails',
+    },
+  ],
+  dolma: [
+    {
+      kind: 'hut',
+      x: 0.62,
+      y: 0.5,
+      title: '卓玛拉山口',
+      sub: '外转北坡',
+      poi: 'passDolma',
+      text: '外转线的高点位于山口一带，请提前评估海拔适应情况。',
+    },
+  ],
+  eastValley: [
+    {
+      kind: 'hut',
+      x: 0.44,
+      y: 0.63,
+      title: '东谷',
+      sub: '回程',
+      text: '沿谷地向南回到塔钦一带。',
+      panel: 'trails',
+    },
+  ],
   ridge: [
     { ...dolden, x: 0.554, y: 0.166 },
     { ...cas, x: 0.205, y: 0.52 },
@@ -518,7 +674,10 @@ export function Markers() {
               <i className="pin-dot" />
               <i className="pin-stem" />
               {p.kind === 'peak' ? (
-                <span className="pin-caption">
+                <span
+                  className="pin-caption"
+                  style={mobile ? { marginLeft: bound(left, 82, a.size.width - 114) - left } : undefined}
+                >
                   <Icon size={15} />
                   {p.title}
                   <small>{p.sub}</small>
@@ -557,17 +716,27 @@ export function Markers() {
                   <button
                     className="text-link"
                     onClick={() => {
+                      if (p.panel) {
+                        a.showPanel(p.panel)
+                        return
+                      }
                       a.go('terrain')
                       a.setMapFocus(
-                        p.kind === 'water'
-                          ? 'waterfall'
-                          : p.title === dolden.title
-                            ? 'dolden'
-                            : 'bluemlisalp',
+                        p.poi ??
+                          (p.kind === 'water'
+                            ? 'waterfall'
+                            : p.title === dolden.title
+                              ? 'dolden'
+                              : 'bluemlisalp'),
                       )
                     }}
                   >
-                    在地图上查看 <MapIcon size={14} />
+                    {p.panel === 'shoot'
+                      ? '查看追光计划'
+                      : p.panel === 'trails'
+                        ? '查看路线'
+                        : '在地图上查看'}{' '}
+                    <MapIcon size={14} />
                   </button>
                 )}
               </div>

@@ -278,3 +278,50 @@ footer {
     padding-top: 8px;
   }
 }
+.asia-sheet .columns {
+  grid-template-columns: 40% 1fr;
+}
+.journey-page article {
+  padding: 15px 18px;
+  background: #edf4ef;
+  border-radius: 10px;
+  margin: 12px 0;
+  break-inside: avoid;
+}
+.journey-page .transfer {
+  margin-left: 22px;
+  color: #846642;
+}
+.personal-note,
+.journey-page p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.journey-page h1 {
+  margin: 22px 0 10px;
+}
+@media screen and (max-width: 620px) {
+  .asia-sheet .columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .day-sheet {
+    break-before: page;
+  }
+  nav + .day-sheet {
+    break-before: auto;
+  }
+  .asia-sheet .columns {
+    grid-template-columns: 35% 1fr;
+  }
+  .asia-sheet .hero {
+    height: 130px;
+  }
+  .asia-sheet p {
+    font-size: 11px;
+  }
+  .day-sheet .personal-note {
+    font-size: 10px;
+  }
+}

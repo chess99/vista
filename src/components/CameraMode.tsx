@@ -13,6 +13,7 @@ import { useApp } from '../useJourney'
 import { fieldOfView, ratios, viewportRatio, zoomFrame } from '../engine/framing'
 import { keys, sceneInfo } from '../data/place'
 import { ClockButton } from './Dock'
+import { DawnBar } from './LocalExperiences'
 import { IconButton, LocalImage } from './Interface'
 
 export function CameraMode() {
@@ -140,6 +141,7 @@ export function CameraMode() {
               </div>
             </div>
           </div>
+          {a.dawn && <DawnBar />}
           <div className="camera-hud">
             <span>{az}°</span>
             <i />
@@ -155,7 +157,7 @@ export function CameraMode() {
               <button className="album-thumb" onClick={() => a.showPanel('album')} aria-label="打开相册">
                 {img ? <LocalImage blob={img.image} alt="最近的照片" /> : <Images size={22} />}
               </button>
-              <ClockButton />
+              {!a.dawn && <ClockButton />}
             </div>
             <button
               className="take"
@@ -167,6 +169,16 @@ export function CameraMode() {
               <i />
             </button>
             <div className="lens-list glass">
+              {a.area.id === 'meili' && ['feilai', 'tele', 'panoramic'].includes(a.trip.spot) && (
+                <button
+                  className="tele-key"
+                  aria-label="200 mm"
+                  aria-pressed={eq === 200}
+                  onClick={() => a.openLens('tele', 200)}
+                >
+                  200<small>mm</small>
+                </button>
+              )}
               {[1, 1.5, 2, 3].map((k) => (
                 <button
                   key={k}

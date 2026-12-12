@@ -1,0 +1,376 @@
+{
+  "meili": {
+    "files": [
+      {
+        "path": "packs/meili/aerial.webp",
+        "size": 1434548,
+        "sha256": "fc50aa6f86d5cf04474c23bae1e85a8ad1a925479d4b0c1fb94a1711f4249a29"
+      },
+      {
+        "path": "packs/meili/dem.bin",
+        "size": 2101250,
+        "sha256": "be3998811fa15001a0a3be0a23aed0849268ec017337f65e2ea533ab6e687d6a"
+      },
+      {
+        "path": "packs/meili/feilai-sm.webp",
+        "size": 9284,
+        "sha256": "572df3b0e204c22f368a132a882fd2dce5114d0ebee1827d259530796f473deb"
+      },
+      {
+        "path": "packs/meili/feilai.webp",
+        "size": 429046,
+        "sha256": "03bf131ff0bcbfcac9961993d25fc7d37716f76685098060136c2bca893244c6"
+      },
+      {
+        "path": "packs/meili/iceLake-sm.webp",
+        "size": 40828,
+        "sha256": "751bc51ba651ee80b5c2e6af18dfb9e05de4beb9e9ca43cd5ee29507cbdb65d8"
+      },
+      {
+        "path": "packs/meili/iceLake.webp",
+        "size": 439056,
+        "sha256": "b46146947602803d726658f18d87a8a7d5b027c85864273e39ff2a49f352f18b"
+      },
+      {
+        "path": "packs/meili/mingyong-sm.webp",
+        "size": 34644,
+        "sha256": "bf3501631e51e35df20799272227813300c68d0ae5255d8b4804d8507b7c70c4"
+      },
+      {
+        "path": "packs/meili/mingyong.webp",
+        "size": 1161806,
+        "sha256": "03d681b8dd27414d24e30d7f65cb4a1e2da2e90cbe833a30f20b37668a6b89f3"
+      },
+      {
+        "path": "packs/meili/panoramic-sm.webp",
+        "size": 16482,
+        "sha256": "3e1a3cb6691d865d1ebefebab4647bdf5fbecdf6d25ea784817a83dd24d864dc"
+      },
+      {
+        "path": "packs/meili/panoramic.webp",
+        "size": 1408684,
+        "sha256": "06f8d7e7691c752931d1e95772abb7baeafe7677ec6d0bfaaf26375cdbf89c33"
+      },
+      {
+        "path": "packs/meili/range.bin",
+        "size": 2101250,
+        "sha256": "3b6392b3b1c8c69b687dc2e9399f69b0e4a81375f03f99c64cbd0bb030db2336"
+      },
+      {
+        "path": "packs/meili/range.webp",
+        "size": 271148,
+        "sha256": "457ec4abe4572a9b0e1103b7bee34d1b1f22fe49c1a36915d55af46e859f4a28"
+      },
+      {
+        "path": "packs/meili/region.json",
+        "size": 53936,
+        "sha256": "cb01b662c80cb310d5c23001dde60b6e13e1226fe3cd948938dbfc50b688b221"
+      },
+      {
+        "path": "packs/meili/relief.webp",
+        "size": 393980,
+        "sha256": "3af52140028379d4a765321f9455148c92d943e6b0828d002c7ecf9243ded0af"
+      },
+      {
+        "path": "packs/meili/tele-sm.webp",
+        "size": 35516,
+        "sha256": "96cd8df6a774c73e3c62ecce2731431c4bc01e0fdd3046e43db4dc5b50163788"
+      },
+      {
+        "path": "packs/meili/tele.webp",
+        "size": 2357078,
+        "sha256": "839562579ee60726c6e47591f23080d1f7159bea740dc58cadd5d341aa5f97ff"
+      },
+      {
+        "path": "packs/meili/yubeng-sm.webp",
+        "size": 23432,
+        "sha256": "fa3b743efdfb054eccb13cbd2a97dbc30d3263ba7fd45194b7d3f319ed3a4541"
+      },
+      {
+        "path": "packs/meili/yubeng.webp",
+        "size": 238574,
+        "sha256": "75db1e53f9444e247215be1f8112dafa387caaf9dd9529581ff79b141ac4224e"
+      }
+    ],
+    "size": 12550542,
+    "revision": "ea9726add12cae"
+  },
+  "kongque": {
+    "files": [
+      {
+        "path": "packs/kongque/aerial.webp",
+        "size": 279446,
+        "sha256": "36a3f4d777d72a2bc8ffca9ae0482699f63d5c07f8ed2c419491a1a903ff4019"
+      },
+      {
+        "path": "packs/kongque/dem.bin",
+        "size": 526338,
+        "sha256": "2e574b526572c014326d17cd3b3d4d5a74347c20827a062dfc174fdcfd6b4730"
+      },
+      {
+        "path": "packs/kongque/passView-sm.webp",
+        "size": 33624,
+        "sha256": "e485acdb05c8b94cd4b3f3302d39bc419f9696506de5f68499213c6ac15a5f0c"
+      },
+      {
+        "path": "packs/kongque/passView.webp",
+        "size": 608154,
+        "sha256": "e414ec584243ab9afdba696173df89b19c8368195a596e199f2015861c4e2cd7"
+      },
+      {
+        "path": "packs/kongque/range.bin",
+        "size": 526338,
+        "sha256": "09ed74f7b478db854d7236b3f9b47cfdb2460b5875915edf545ae65cbb63b24b"
+      },
+      {
+        "path": "packs/kongque/range.webp",
+        "size": 107156,
+        "sha256": "b9f5775c571f7fd3de560b79b9fac30626069847dbc388ab8a75229bd80296e0"
+      },
+      {
+        "path": "packs/kongque/region.json",
+        "size": 44567,
+        "sha256": "18999c1b428899f05475095478e5c34be7b92164c52ac01298c166c45b5f1384"
+      },
+      {
+        "path": "packs/kongque/relief.webp",
+        "size": 265372,
+        "sha256": "d1eb525bd4166858a98836775bb637903c201918ae62abf83a750c0b6318c0a0"
+      },
+      {
+        "path": "packs/kongque/tarn-sm.webp",
+        "size": 36468,
+        "sha256": "08fd7f645fe2c3d322604afcfe7ccd5cb172f45a2be81cf43c546efc476e1a0c"
+      },
+      {
+        "path": "packs/kongque/tarn.webp",
+        "size": 682430,
+        "sha256": "3e1f9bb5d09a497ebcb4b1ab6248cf80028f669237fb9817e70537941acf8eaf"
+      }
+    ],
+    "size": 3109893,
+    "revision": "645bfc89da6b3e"
+  },
+  "kailash": {
+    "files": [
+      {
+        "path": "packs/kailash/aerial.webp",
+        "size": 1618438,
+        "sha256": "b84f77cc202d76c7f32b852c57c8e60f95701700d982e05c6e40c998402b1c45"
+      },
+      {
+        "path": "packs/kailash/dem.bin",
+        "size": 2101250,
+        "sha256": "74e9db829f1ab42d3a9139e257d797707afa8e84a174643251d8151763089f1a"
+      },
+      {
+        "path": "packs/kailash/dolma-sm.webp",
+        "size": 46932,
+        "sha256": "f2ac5b4018c7691afdf87834b78140f38ad60cfd8834ef0109fca9e77c766210"
+      },
+      {
+        "path": "packs/kailash/dolma.webp",
+        "size": 1662604,
+        "sha256": "3164779aab764c8be23cb361c8986a3007803ea62205032d60c3aea28b200baf"
+      },
+      {
+        "path": "packs/kailash/eastValley-sm.webp",
+        "size": 37708,
+        "sha256": "4473de8d9d90cce2bc787e5688f6c717a617ce899452157e51df8de98053504f"
+      },
+      {
+        "path": "packs/kailash/eastValley.webp",
+        "size": 321980,
+        "sha256": "74f4a51802490a7152eeffd3926e6673d208020b35c1db534d5890cacc4c1e85"
+      },
+      {
+        "path": "packs/kailash/mani-sm.webp",
+        "size": 37802,
+        "sha256": "9f1b32e3a71225c67c37f999f62af66909a05b9acc8c26134ecf5c0aef87761d"
+      },
+      {
+        "path": "packs/kailash/mani.webp",
+        "size": 1674404,
+        "sha256": "bcb24ab50d6908c374cb28df790295372e87216547f6ab3204cb1e80820d7081"
+      },
+      {
+        "path": "packs/kailash/northFace-sm.webp",
+        "size": 44820,
+        "sha256": "59d0b4f7efa2ee8f3656a26319f86ffc1cd1b6f607fa91d7745b31f4c5a956e8"
+      },
+      {
+        "path": "packs/kailash/northFace.webp",
+        "size": 2120444,
+        "sha256": "447909de58daf3656f69c6d4f6c913741a1f9d2ce89df55699dc3874308d7f13"
+      },
+      {
+        "path": "packs/kailash/plain-sm.webp",
+        "size": 25486,
+        "sha256": "b401881aa1f404fa43290152e0d53b43766121294bad304f2a81020c4fd228fb"
+      },
+      {
+        "path": "packs/kailash/plain.webp",
+        "size": 1341948,
+        "sha256": "65c412697264d0297be1134769b4d29680cdc2cd7311ceaecbe313a723dc87a8"
+      },
+      {
+        "path": "packs/kailash/range.bin",
+        "size": 2101250,
+        "sha256": "00033e583f98d478472a4b3a866a83d6691da32114e82e60925f6722e7ec63af"
+      },
+      {
+        "path": "packs/kailash/range.webp",
+        "size": 327354,
+        "sha256": "66b727a9ed2627686836724cfe89c7ceb38182adf9a760cc7aa07c0baca6f4e4"
+      },
+      {
+        "path": "packs/kailash/region.json",
+        "size": 195807,
+        "sha256": "c60ce1088a8c7b243ffc09cc5e06e64205194104f47d22fab022add99906fecb"
+      },
+      {
+        "path": "packs/kailash/relief.webp",
+        "size": 277102,
+        "sha256": "2f16926042be723e4a8a615c7834cf6badb06967a6bdf4b32449308f43a9408c"
+      },
+      {
+        "path": "packs/kailash/westWall-sm.webp",
+        "size": 31608,
+        "sha256": "2aa167ab394b1402a8f4bc20f94fe5c2b124c7edb930abb687f9f0259011d501"
+      },
+      {
+        "path": "packs/kailash/westWall.webp",
+        "size": 1709088,
+        "sha256": "daf8c0d4b358fb6ee84292d473dd018c08c38f24d2ab7342a41cd7376f91d372"
+      }
+    ],
+    "size": 15676025,
+    "revision": "077b35eb9c50db"
+  },
+  "lake": {
+    "files": [
+      {
+        "path": "geo/aerial.webp",
+        "size": 4185342,
+        "sha256": "169c82d1eab3597e0a159a3654fe624cf88d4293e06a80169351f9539ae37f9a"
+      },
+      {
+        "path": "geo/dem.bin",
+        "size": 2101250,
+        "sha256": "3e910bc911777c99c47ba264edffc921092545c59e5eb8d9c7f122df8a6481e4"
+      },
+      {
+        "path": "geo/range.bin",
+        "size": 2101250,
+        "sha256": "517e4f600c7423f7e765667c1c2c8d90ed1135d3aed02d7175d03747627e3eab"
+      },
+      {
+        "path": "geo/range.webp",
+        "size": 546868,
+        "sha256": "4e9518055d695cd6f16ccebe730db0fd4c28098b54327db7fa49ecd915a48897"
+      },
+      {
+        "path": "geo/relief.webp",
+        "size": 371648,
+        "sha256": "3a03ad8b9546ff6e3ff3fd005fbbea2f4ba2cc282112f965e0cb803fcff6cba2"
+      },
+      {
+        "path": "views/heuberg-sm.webp",
+        "size": 40056,
+        "sha256": "54ce8e9991bef0aa4469c9578c51edc81c8d776e74b9e8a91bf74507f88d4b4f"
+      },
+      {
+        "path": "views/heuberg.webp",
+        "size": 1394372,
+        "sha256": "268b5196f914848254d4ebad2a3c366711078d1139ebbc5cdfa198731168d26b"
+      },
+      {
+        "path": "views/lager-sm.webp",
+        "size": 61124,
+        "sha256": "53adf945709a1c1f229abb809b95162bcc3dcd99d1d8aa0b7457a76fe3ccffea"
+      },
+      {
+        "path": "views/lager.webp",
+        "size": 2485188,
+        "sha256": "17a94183fe676b67193220fe5401ed54822fffceee2646cb67d1a9fcae5d92a0"
+      },
+      {
+        "path": "views/ober-sm.webp",
+        "size": 38532,
+        "sha256": "1b377ef0cdc0132b7bb0713dffcdd3b25ecd59297c6af709faaca70ab1674749"
+      },
+      {
+        "path": "views/ober.webp",
+        "size": 1865214,
+        "sha256": "65980cb7c44f06efa787d9125d6bbbe9192227d733ee315715b475bafb833baa"
+      },
+      {
+        "path": "views/reflection-sm.webp",
+        "size": 47652,
+        "sha256": "0e04df890eeba94c98c9511dc83be68f55deea1bee5f7bc66031e9dc6b68b141"
+      },
+      {
+        "path": "views/reflection.webp",
+        "size": 2143490,
+        "sha256": "869e5291d8c6019b4010bfb37215a417c313bcc205b13b05927af76d87c6260c"
+      },
+      {
+        "path": "views/ridge-autumn-sm.webp",
+        "size": 49832,
+        "sha256": "15c928fae6d4d5db059c79ef863bb88e04b299b4d043d7935bee46ddf77e20f9"
+      },
+      {
+        "path": "views/ridge-autumn.webp",
+        "size": 856390,
+        "sha256": "0413aa9c6a5cfcef14694cdb02263c773627bbad7d61e7b61317b25464802aee"
+      },
+      {
+        "path": "views/ridge-sm.webp",
+        "size": 40048,
+        "sha256": "f99495263b147475eb1412d51f7a59b9975e0a5ffab9745b2ca441f4ae8c4338"
+      },
+      {
+        "path": "views/ridge-spring-sm.webp",
+        "size": 52808,
+        "sha256": "3d3b7b3be88fe368bb9b4bdcbdfa72ec0c0b0e05d5fcee66c77efad5f135ab53"
+      },
+      {
+        "path": "views/ridge-spring.webp",
+        "size": 846234,
+        "sha256": "9023288c19262fd398b231e5aa1898e0976c5227c07e831e22b96a212a6379e2"
+      },
+      {
+        "path": "views/ridge-winter-sm.webp",
+        "size": 42238,
+        "sha256": "aa412752f8cc412083c4729387a07ee4331e3d144f69eca7abe4b1f29852c614"
+      },
+      {
+        "path": "views/ridge-winter.webp",
+        "size": 717808,
+        "sha256": "c2501439b996b69b1c8db9f1bf8f34a3e83c453a7925005f9a2bfc6501ff95d9"
+      },
+      {
+        "path": "views/ridge.webp",
+        "size": 746220,
+        "sha256": "4b31d46b3f29cea4507371afb236e8cea4e72b51038611d60d260d97653c39e3"
+      },
+      {
+        "path": "views/shore-sm.webp",
+        "size": 40236,
+        "sha256": "5914b260fe09c11202c654f87469c388e53d34ebe1c42b7e972ef48f516c7c52"
+      },
+      {
+        "path": "views/shore.webp",
+        "size": 1599780,
+        "sha256": "1aaab8ba0b5fa3f065f13a44cc4fec39c29a38f9234062f3878c1ed3c9e47714"
+      },
+      {
+        "path": "packs/lake/region.json",
+        "size": 175358,
+        "sha256": "ff479237249f15fe941d82d66a6ac5b5aedfc91b3454a5bde84a5ac86caa6766"
+      }
+    ],
+    "size": 22548938,
+    "revision": "f2d1575d72251e"
+  }
+}

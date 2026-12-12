@@ -498,7 +498,7 @@
     font-size: 11px;
   }
   .facts i,
-  .facts span:last-child {
+  .facts span:last-of-type {
     display: none;
   }
   .facts svg {
@@ -682,6 +682,7 @@
     top: calc(var(--top) + 105px);
     width: max-content;
   }
+  .has-panel.panel-shoot .dock,
   .has-panel.panel-spots .dock,
   .has-panel.panel-trails .dock,
   .has-panel.panel-camps .dock {
@@ -1099,7 +1100,7 @@
   .tools .zoom-set,
   .pin.peak,
   .mini-title,
-  .facts span:last-child,
+  .facts span:last-of-type,
   .facts i,
   .current-spot,
   .names i,
@@ -1192,6 +1193,7 @@
     bottom: var(--gutter);
     max-height: none;
   }
+  .panel-shoot .dock,
   .panel-trails .dock,
   .panel-camps .dock,
   .panel-spots .dock {

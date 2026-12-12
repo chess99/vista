@@ -1,5 +1,10 @@
 // 网页直接读取静态资源，单文件版首次用到某个资源时才解码对应的数据块。
 const urls = new Map<string, string>()
+export function installedAreas<T extends string>(ids: readonly T[]): T[] {
+  const allow = document.documentElement.dataset.packs?.split(',')
+  return ids.filter((key) => !allow || allow.includes(key))
+}
+
 export function asset(path: string) {
   if (typeof document === 'undefined') return './' + path
   const current = urls.get(path)

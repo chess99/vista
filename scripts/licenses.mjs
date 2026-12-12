@@ -13,7 +13,11 @@ const pkgs = [
   '@fontsource/ibm-plex-mono',
   '@fontsource/cormorant-garamond',
 ]
-const data = [await readFile('docs/数据来源.md', 'utf-8'), '\n# 第三方软件与字体\n']
+const data = [
+  await readFile('docs/数据来源.md', 'utf-8'),
+  await readFile('docs/中国目的地资料.md', 'utf-8'),
+  '\n# 第三方软件与字体\n',
+]
 for (const name of pkgs) {
   const folder = join('node_modules', name)
   const { version } = JSON.parse(await readFile(join(folder, 'package.json'), 'utf-8'))

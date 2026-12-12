@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import sharp from 'sharp'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const start = async (p: Page, url = '/') => {
+const start = async (p: Page, url = '/?place=lake') => {
   await p.goto(url)
   await expect(p.locator('.scenery canvas.visible')).toHaveCount(1)
   await expect(p.locator('h1')).toHaveText('厄希嫩湖')
@@ -16,7 +16,7 @@ const checkMap = async (p: Page) => {
   await expect(p.locator('.world .reload')).toHaveCount(0)
 }
 const state = async (p: Page) =>
-  p.evaluate(() => JSON.parse(localStorage.getItem('vista.trip.v1') || 'null'))
+  p.evaluate(() => JSON.parse(localStorage.getItem('vista.world.v2') || 'null')?.memory?.lake?.trip)
 const issues = new WeakMap<Page, string[]>()
 test.beforeEach(async ({ page }) => {
   const errors: string[] = []

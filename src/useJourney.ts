@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  keys,
   sceneInfo,
+  trails,
   seasonDates,
-  spots,
   type Season,
+  type CampId,
   type SpotId,
   type Trip,
 } from './data/place.ts'
@@ -13,7 +13,6 @@ import {
   creditJpeg,
   download,
   getPlans,
-  getTrip,
   localKeys,
   photoName,
   readPhotos,
@@ -28,8 +27,8 @@ import {
   realMinute,
   seasonOf,
   sunDay,
-  sunlight,
-  swissInstant,
+  illumination,
+  peakDay,
   timeName,
 } from './sun.ts'
 import {
@@ -41,9 +40,13 @@ import {
   type Ratio,
   type Shutter,
 } from './engine/framing.ts'
+import { destinations } from './data/catalog.ts'
+import { snapshot, type Snapshot } from './personal.ts'
+import { useWorld } from './world.ts'
 import { Ambience } from './engine/ambience.ts'
+import { lensFrame, focalLength } from './engine/framing.ts'
 
-export type Panel = 'trails' | 'camps' | 'spots' | 'plans' | 'info' | 'album' | null
+export type Panel = 'shoot' | 'trails' | 'camps' | 'spots' | 'plans' | 'info' | 'album' | null
 export type Popup = 'season' | 'weather' | 'clock' | 'ratio' | 'ev' | 'layers' | null
 export type Mode = 'scenic' | 'terrain' | 'camera'
 export interface MapCommands {
@@ -57,22 +60,29 @@ const viewport = () => ({ width: window.innerWidth, height: window.innerHeight }
 const inputFocused = () =>
   ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '')
 
-export function useJourney() {
-  const [trip, changeTrip] = useState<Trip>(getTrip)
+export function useJourney(entry: Snapshot) {
+  const world = useWorld()
+  const area = destinations[entry.trip.destination]
+  const [trip, changeTrip] = useState<Trip>(entry.trip)
   const [plans, setPlans] = useState<Plan[]>(getPlans)
-  const [mode, setMode] = useState<Mode>('scenic')
+  const [mode, setMode] = useState<Mode>(entry.mode)
   const [panel, setPanel] = useState<Panel>(null)
   const [popup, setPopup] = useState<Popup>(null)
   const [landmark, setLandmark] = useState<string | null>(null)
   const [size, setSize] = useState(viewport)
-  const [frame, setFrame] = useState<Frame>(() => home(trip.spot))
+  const [frame, setFrame] = useState<Frame>(entry.frame)
   const [playing, setPlaying] = useState(false)
+  const [dawn, changeDawn] = useState(false)
+  function setDawn(on: boolean) {
+    changeDawn(on)
+    setPlaying(on)
+  }
   const [labels, setLabels] = useState(true)
   const [quiet, setQuiet] = useState(false)
   const [audio, setAudio] = useState(false)
   const [full, setFull] = useState(false)
-  const [ratio, setRatio] = useState<Ratio>('自由')
-  const [exposure, setExposure] = useState(0)
+  const [ratio, setRatio] = useState<Ratio>(entry.ratio)
+  const [exposure, setExposure] = useState(entry.exposure)
   const [grid, setGrid] = useState(true)
   const [original, setOriginal] = useState(false)
   const [flash, setFlash] = useState(false)
@@ -81,11 +91,13 @@ export function useJourney() {
   const [ready, markReady] = useState<SpotId | null>(null)
   const [toast, setToast] = useState('')
   const [mapHeading, setMapHeading] = useState(0)
-  const [mapFocus, setMapFocus] = useState<'waterfall' | 'bluemlisalp' | 'dolden' | null>(null)
+  const [mapFocus, setMapFocus] = useState<string | null>(null)
   const [mapFallback, setMapFallback] = useState(false)
   const [flat, setFlat] = useState(false)
+  const [overGap, passGap] = useState(false)
   const [walk, setWalk] = useState<number | null>(null)
   const [walking, setWalking] = useState(false)
+  const [pace, setPace] = useState(1)
   const [follow, setFollow] = useState(false)
   const [mapRoute, setMapRoute] = useState(true)
   const [mapSpots, setMapSpots] = useState(true)
@@ -105,9 +117,10 @@ export function useJourney() {
   const season = seasonOf(trip.date)
   const sun = useMemo(() => sunDay(trip.date, trip.spot), [trip.date, trip.spot])
   const light = useMemo(
-    () => sunlight(swissInstant(trip.date, trip.minute), trip.spot),
+    () => illumination(trip.date, trip.minute, trip.spot),
     [trip.date, trip.minute, trip.spot],
   )
+  const peak = useMemo(() => peakDay(trip.date, trip.spot), [trip.date, trip.spot])
   const timeTitle = timeName(trip.minute, sun)
   const aspect = size.width / size.height
   const crop = useMemo(() => cropFor(trip.spot, frame, aspect), [trip.spot, frame, aspect])
@@ -119,6 +132,8 @@ export function useJourney() {
       crop,
       altitude: light.altitude,
       bearing: light.bearing,
+      peakAlt: light.peakAlt,
+      slopes: light.slopes,
       spot: trip.spot,
       exposure: mode === 'camera' ? exposure : 0,
       original,
@@ -129,11 +144,12 @@ export function useJourney() {
   const update = useCallback((patch: Partial<Trip>) => {
     changeTrip((t) => {
       const next = { ...t, ...patch }
-      return { ...next, minute: realMinute(next.date, next.minute) }
+      return { ...next, minute: realMinute(next.date, next.minute, area.timeZone) }
     })
     setPlaying(false)
     setOriginal(false)
     if (patch.trail) {
+      passGap(false)
       setWalk(null)
       setWalking(false)
       setFollow(false)
@@ -157,7 +173,7 @@ export function useJourney() {
   function togglePopup(p: Popup) {
     setPopup(popup === p ? null : p)
     setLandmark(null)
-    if (mobile && panel) setPanel(null)
+    if (mobile && panel && p !== 'layers') setPanel(null)
   }
   const clearOverlays = useCallback(() => {
     setPopup(null)
@@ -171,12 +187,12 @@ export function useJourney() {
       setPanel(p)
       setWalking(false)
       if (p) setPlaying(false)
-      if (p === 'trails' || p === 'camps') {
+      if (p === 'trails' || p === 'camps' || p === 'shoot') {
         setMapFocus(null)
         setMode('terrain')
         setPlaying(false)
         if (p === 'trails') setMapRoute(true)
-        else setMapCamps(true)
+        if (p === 'camps') setMapCamps(true)
       }
       if (p === 'spots') {
         setMode((m) => (m === 'camera' ? m : 'scenic'))
@@ -188,6 +204,7 @@ export function useJourney() {
     [clearOverlays],
   )
   function go(m: Mode) {
+    changeDawn(false)
     showPanel(null)
     setMode(m)
     setMapFocus(null)
@@ -198,9 +215,30 @@ export function useJourney() {
       setFollow(false)
       setFlat(false)
     }
-    if (m === 'camera') setExposure(0)
+  }
+  function openLens(id: SpotId, mm: number | null, preview = false) {
+    const shotAspect = size.width / size.height
+    let target = id
+    if (mm && focalLength(id, home(id), size.width, size.height, '自由') > mm && area.id === 'meili') {
+      target = mm * shotAspect > 80 ? 'feilai' : 'panoramic'
+    }
+    const selected = home(target)
+    const framed = mm ? lensFrame(target, selected, size.width, size.height, '自由', mm) : selected
+    if (target === 'tele') {
+      const c = cropFor(target, framed, shotAspect)
+      framed.y = bound(0.248 + c.height * 0.15, c.height / 2, 1 - c.height / 2)
+      framed.x = bound(0.523, c.width / 2, 1 - c.width / 2)
+    }
+    const v = peak?.first ?? sun.rise
+    update({ spot: target, ...(preview ? { minute: v - 18 } : {}) })
+    setFrame(framed)
+    setRatio('自由')
+    setExposure(0)
+    go('camera')
+    if (preview) setDawn(true)
   }
   function selectSpot(spot: SpotId, stay = false) {
+    changeDawn(false)
     update({ spot })
     setFrame(home(spot))
     setOriginal(false)
@@ -208,6 +246,11 @@ export function useJourney() {
     if (!stay) {
       go(mode === 'camera' ? 'camera' : 'scenic')
     }
+  }
+  function toggleNight(id: CampId) {
+    const nights = trip.nights ?? []
+    const next = nights.includes(id) ? nights.filter((item) => item !== id) : [...nights, id]
+    update({ nights: next, camp: next[0] ?? null })
   }
   function zoom(factor: number) {
     if (mode === 'terrain') {
@@ -226,6 +269,10 @@ export function useJourney() {
     clearOverlays()
   }
   function dismiss() {
+    if (dawn && !panel && !popup) {
+      setDawn(false)
+      return
+    }
     if (opened) {
       setOpened(null)
       return
@@ -252,10 +299,16 @@ export function useJourney() {
     }
     resetView()
   }
+  const shot = useMemo<Snapshot>(
+    () => ({ trip, frame, mode, ratio, exposure }),
+    [trip, frame, mode, ratio, exposure],
+  )
   function addPlan(name: string) {
     const current: Plan = {
       trip,
       frame,
+      ratio,
+      exposure,
       id: crypto.randomUUID(),
       name: name.trim() || sceneInfo[trip.spot].name + ' · ' + trip.date,
     }
@@ -277,6 +330,17 @@ export function useJourney() {
     setPlans(next)
   }
   function restore(p: Plan | Picture) {
+    if (p.trip.destination !== area.id) {
+      void world.enter(
+        snapshot(p.trip, {
+          frame: p.frame,
+          mode: 'image' in p ? 'camera' : 'scenic',
+          ratio: p.ratio ?? '自由',
+          exposure: p.exposure ?? 0,
+        }),
+      )
+      return
+    }
     update({ buffer: 15, ...p.trip })
     setFrame(p.frame)
     if ('image' in p) {
@@ -294,7 +358,7 @@ export function useJourney() {
       return
     }
     try {
-      const a = new Ambience()
+      const a = new Ambience(area.id)
       ambiance.current = a
       await a.play()
       if (ambiance.current === a) setAudio(true)
@@ -374,30 +438,59 @@ export function useJourney() {
   }, [])
   useEffect(() => {
     if (playing) return
-    if (!writeLocal(localKeys.trip, trip)) setUnavailable(true)
-  }, [trip, playing])
+    world.remember(shot)
+  }, [shot, playing, world.remember])
+  useEffect(() => {
+    if (world.blocked) {
+      setWalking(false)
+      setPlaying(false)
+    }
+  }, [world.blocked])
   useEffect(() => {
     ambiance.current?.set(trip.weather, light.altitude > 0)
   }, [trip.weather, light.altitude, audio])
   useEffect(() => {
     if (!playing) return
-    const id = window.setInterval(() => {
-      if (!document.hidden)
-        changeTrip((t) => ({ ...t, minute: realMinute(t.date, (t.minute + 2) % 1440) }))
-    }, 80)
-    return () => clearInterval(id)
-  }, [playing])
+    const end = (peak?.first ?? sun.rise) + 48
+    const timer = window.setInterval(
+      () => {
+        if (!document.hidden)
+          changeTrip((t) => ({
+            ...t,
+            minute: dawn
+              ? Math.min(end, t.minute + 1)
+              : realMinute(t.date, (t.minute + 2) % 1440, area.timeZone),
+          }))
+      },
+      dawn ? 380 : 80,
+    )
+    return () => window.clearInterval(timer)
+  }, [playing, dawn, peak, sun.rise, area.timeZone])
+  useEffect(() => {
+    if (dawn && trip.minute >= (peak?.first ?? sun.rise) + 48) setPlaying(false)
+  }, [dawn, peak, trip.minute, sun.rise])
   useEffect(() => {
     if (!walking) return
+    const seconds = bound(trails[trip.trail].length / 390, 32, 115)
     const id = window.setInterval(() => {
-      if (!document.hidden) setWalk((p) => Math.min(1, (p ?? 0) + 0.0015))
+      if (!document.hidden) setWalk((p) => Math.min(1, (p ?? 0) + pace / seconds / 20))
     }, 50)
     return () => clearInterval(id)
-  }, [walking])
+  }, [walking, pace, trip.trail])
   useEffect(() => {
+    const gap = trails[trip.trail].gaps?.[0]
+    if (gap && walk !== null && walk >= gap.at / trails[trip.trail].length && !overGap && walking) {
+      setWalking(false)
+      setWalk(gap.at / trails[trip.trail].length)
+      passGap(true)
+      toastNow('公开路线在这里中断，继续预演将跳到下一段')
+    }
     if (walk === 1) setWalking(false)
-  }, [walk])
+    if (walk === null || walk === 0 || (gap && walk < gap.at / trails[trip.trail].length - 0.002))
+      passGap(false)
+  }, [walk, trip.trail, overGap, walking, toastNow])
   useEffect(() => {
+    if (world.blocked) return
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
       if (e.key === 'Escape') {
@@ -405,6 +498,11 @@ export function useJourney() {
         return
       }
       if (inputFocused() || opened || ['plans', 'album', 'info'].includes(panel ?? '')) return
+      if (e.key === '/' && mode !== 'camera') {
+        e.preventDefault()
+        world.open()
+        return
+      }
       if (e.code === 'Space' && !(document.activeElement instanceof HTMLButtonElement)) {
         e.preventDefault()
         if (mode === 'camera' && !panel) void capture()
@@ -422,7 +520,7 @@ export function useJourney() {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const dir = e.key === 'ArrowLeft' ? -1 : 1
         if (mode === 'camera') {
-          const ids = keys(spots)
+          const ids = area.spots
           selectSpot(ids[(ids.indexOf(trip.spot) + dir + ids.length) % ids.length])
         } else setMinute((trip.minute + 1440 + dir * 10) % 1440)
       }
@@ -432,6 +530,15 @@ export function useJourney() {
   })
   return {
     trip,
+    area,
+    world,
+    shot,
+    peak,
+    overGap,
+    toggleNight,
+    dawn,
+    setDawn,
+    openLens,
     update,
     mode,
     go,
@@ -504,6 +611,8 @@ export function useJourney() {
     walk,
     setWalk,
     walking,
+    pace,
+    setPace,
     setWalking,
     follow,
     setFollow,

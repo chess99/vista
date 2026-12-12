@@ -16,13 +16,14 @@ import {
   highSpots,
   type Trip,
 } from './data/place.ts'
-import { sunDay, formatTime, seasonOf } from './sun.ts'
+import { destinations } from './data/catalog.ts'
+import { sunDay, formatTime, seasonOf, peakDay, direction } from './sun.ts'
 import { departure } from './schedule.ts'
 import { xml } from './storage.ts'
 
 export function gpx(t: Trip) {
   const trail = trails[t.trail]
-  if (trail.preview) throw new Error('封闭路段不可导出')
+  if (t.destination !== 'lake' || trail.preview) throw new Error('封闭路段不可导出')
   const name = trailInfo[t.trail].name
   const points = trail.points.map(
     ([, , y, , lat, lon]) => '<trkpt lat="' + lat + '" lon="' + lon + '"><ele>' + y + '</ele></trkpt>',
@@ -79,10 +80,57 @@ export function itinerary(t: Trip) {
   const { closest, at } = trailDistance(t.trail, spots[t.spot])
   const scenes = sceneInfo[t.spot]
   const timing = departure(t)
+  const area = destinations[t.destination]
   const light =
     s.first !== null && s.last !== null
       ? formatTime(s.first) + ' – ' + formatTime(s.last)
       : '未估计到直射光'
+  if (t.destination !== 'lake') {
+    const peak = peakDay(t.date, t.spot)
+    const sight = area.peak ? direction(spots[t.spot], pois[area.peak]) : null
+    const stays = t.nights?.map((k) => campInfo[k].name + ' · ' + coord(pois[k])).join('，')
+    return [
+      '# ' + area.title + ' · ' + t.date,
+      '当地时间（' +
+        area.timeZone +
+        '） · ' +
+        seasons[seasonOf(t.date)] +
+        ' · 模拟天气 ' +
+        weatherLabels[t.weather],
+      '## 摄影计划',
+      formatTime(t.minute) + ' · ' + scenes.name + ' · 参考位置 ' + coord(spots[t.spot]),
+      '日出 ' + formatTime(s.rise) + ' · 日落 ' + formatTime(s.set) + ' · 机位首末直射光估算 ' + light,
+      ...(sight && peak
+        ? [
+            '目标 ' +
+              peak.name +
+              ' · 方位 ' +
+              sight.bearing.toFixed(1) +
+              '° · 直线 ' +
+              km(sight.metres) +
+              ' · 峰顶初照 ' +
+              (peak.first === null ? '未估计到' : formatTime(peak.first)),
+          ]
+        : []),
+      ...((spots[t.spot].sight?.obstruction ?? 0) > 0
+        ? ['地形模型提示参考点可能受遮挡，请另行核实视野。']
+        : []),
+      scenes.hint,
+      '## ' + info.name,
+      km(trail.length) +
+        (t.trail === 'tunnel'
+          ? '（地面投影）'
+          : ' · 估算爬升 ' + trail.up + ' m，下降 ' + trail.down + ' m'),
+      info.detail,
+      ...(trail.gaps?.map((g) => '路网缺口约 ' + g.span + ' m，里程仅计已有片段。') ?? []),
+      ...(stays ? ['## 过夜意向', stays, '请向经营方确认开放及接待条件。'] : []),
+      area.rules,
+      '仅供虚拟预演。地形与日照均为近似估算，不提供实时通行或导航信息。',
+      'Contains modified Copernicus Sentinel data 2025 · Copernicus DEM GLO-30 · [© OpenStreetMap contributors](' +
+        links.osm +
+        ')',
+    ].join('\n\n')
+  }
   return [
     '# 厄希嫩湖 · ' + t.date,
     '',

@@ -7,6 +7,7 @@ import {
   CloudFog,
   CloudRain,
   CloudSun,
+  Cloudy,
   CloudSnow,
   Flower2,
   Leaf,
@@ -28,7 +29,14 @@ import { useApp } from '../useJourney'
 import { IconButton } from './Interface'
 
 const seasonIcons = { spring: Flower2, summer: Trees, autumn: Leaf, winter: Snowflake }
-const weatherIcons = { clear: Sun, cloud: CloudSun, fog: CloudFog, rain: CloudRain, snow: CloudSnow }
+const weatherIcons = {
+  clear: Sun,
+  cloud: CloudSun,
+  fog: CloudFog,
+  sea: Cloudy,
+  rain: CloudRain,
+  snow: CloudSnow,
+}
 export function SeasonIcon({ season, size = 21 }: { season: Season; size?: number }) {
   const Icon = seasonIcons[season] ?? Sprout
   return <Icon size={size} className={'season-icon ' + season} />
@@ -161,10 +169,10 @@ function ClockPopup() {
   const a = useApp()
   return (
     <section className="pop clock-pop glass">
-      <PopHeading title="瑞士当地时间" />
+      <PopHeading title={a.area.id === 'lake' ? '瑞士当地时间' : '北京时间'} />
       <div className="clock-input">
         <span>
-          UTC+{utcOffset(a.trip.date, a.trip.minute)} · {a.trip.date}
+          UTC+{utcOffset(a.trip.date, a.trip.minute, a.area.timeZone)} · {a.trip.date}
         </span>
         <input
           type="time"

@@ -8,16 +8,16 @@ import {
   Flag,
   LoaderCircle,
   MountainSnow,
-  Play,
   Route,
   Tent,
 } from 'lucide-react'
 import { terrain, type MapSettings, type Overlay } from '../engine/terrain'
+import { BedDouble, MapPin, Navigation2 } from 'lucide-react'
 import { useApp } from '../useJourney'
 import {
   atDistance,
   campInfo,
-  keys,
+  formatAlt,
   km,
   links,
   pois,
@@ -33,7 +33,7 @@ interface Marker {
   id: string
   p: Place
   label: string
-  kind: 'base' | 'peak' | 'spot' | 'camp' | 'lake' | 'walker' | 'end' | 'water'
+  kind: 'base' | 'peak' | 'spot' | 'camp' | 'lake' | 'walker' | 'end' | 'water' | 'stay' | 'poi' | 'gap'
   active?: boolean
   click?: () => void
 }
@@ -43,17 +43,27 @@ const symbols = {
   spot: Camera,
   camp: Tent,
   lake: CircleDot,
-  walker: Play,
+  walker: Navigation2,
+  stay: BedDouble,
+  poi: MapPin,
+  gap: Flag,
   end: Flag,
   water: Droplets,
 }
 
-function surfaceLine(points: number[][], project: Overlay['project'], progress: number | null) {
+function surfaceLine(
+  points: number[][],
+  project: Overlay['project'],
+  progress: number | null,
+  gaps?: { index: number }[],
+) {
+  const cuts = new Set(gaps?.map((g) => g.index))
   let outline = '',
     done = '',
     prev = '',
     drawing = false
-  for (const [x, z, alt, m] of points) {
+  for (const [index, [x, z, alt, m]] of points.entries()) {
+    if (cuts.has(index)) drawing = false
     const [px, py] = project({ x, z, alt, lat: 0, lon: 0 })
     if (px === -5000 && py === -5000) {
       drawing = false
@@ -75,8 +85,10 @@ export default function Terrain() {
   const { mapRef, trip, panel, mobile, visual, follow, walk, flat } = a
   const [status, setStatus] = useState<'loading' | '3d' | 'fallback' | 'failed'>('loading')
   const [reload, setReload] = useState(0)
+  const [software, setSoftware] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
   const line = useRef<SVGGElement>(null)
+  const secondary = useRef<SVGGElement>(null)
   const holder = useRef<HTMLDivElement>(null)
   const scale = useRef<HTMLDivElement>(null)
   const engine = useRef<Awaited<ReturnType<typeof terrain>>>(undefined)
@@ -93,93 +105,142 @@ export default function Terrain() {
   const latest = useRef(settings)
   latest.current = settings
   const track = trails[trip.trail]
+  const { area } = a
+  const swiss = area.id === 'lake'
+  const shooting = panel === 'shoot' && area.id === 'meili'
+  const tunnel = trip.trail === 'tunnel'
   const markers: Marker[] = []
-  if (a.mapFocus) {
-    const id = a.mapFocus
-    const info = { waterfall: '冰川瀑布', bluemlisalp: '布吕姆利萨尔普峰', dolden: '多尔登峰' }
+  const position = (id: string) => pois[id] ?? spots[id as typeof trip.spot]
+  const labels: Record<string, string> = {
+    waterfall: '冰川瀑布',
+    bluemlisalp: '布吕姆利萨尔普峰',
+    dolden: '多尔登峰',
+    peacock: '孔雀山',
+    saddle: '孔雀山垭口',
+    pondLookout: '倒影观景点',
+    kawa: '卡瓦格博',
+    kangrinpoche: '冈仁波齐峰',
+    passDolma: '卓玛拉山口',
+    mingyong: '明永冰川',
+    iceLake: '冰湖观景区',
+  }
+  function pin(id: string, kind: Marker['kind'], label: string, active = false, click?: () => void) {
+    const p = position(id)
+    if (!p) return
+    if (markers.some((m) => m.id === id)) return
     markers.push({
       id,
-      kind: id === 'waterfall' ? 'water' : 'peak',
-      label: info[id],
-      p: pois[id],
-      active: true,
-      click: () => {
-        mapRef.current?.locate(pois[id].x, pois[id].z, 1350)
-      },
+      p,
+      kind,
+      label,
+      active,
+      click: click ?? (() => mapRef.current?.locate(p.x, p.z, area.terrain.span * 0.18)),
     })
   }
-  if (walk !== null && a.mapRoute && panel !== 'camps') {
+  if (a.mapFocus) {
+    const id = a.mapFocus
+    pin(
+      id,
+      id === 'waterfall' ? 'water' : id === 'iceLake' || id === 'mingyong' ? 'spot' : 'peak',
+      labels[id] ?? area.label,
+      true,
+    )
+  }
+  if (walk !== null && a.mapRoute && panel === 'trails') {
     const p = atDistance(trip.trail, track.length * walk)
-    markers.push({ id: 'walk', kind: 'walker', p, label: km(p.m), active: true })
+    markers.push({
+      id: 'walk',
+      kind: 'walker',
+      p,
+      label: km(p.m) + (tunnel ? '' : ' · ' + formatAlt(Math.round(p.alt))),
+      active: true,
+      click: () => a.setWalking(!a.walking),
+    })
   }
-  if (a.mapCamps)
-    for (const id of keys(campInfo)) {
-      markers.push({
+  if (a.mapCamps && panel === 'camps') {
+    for (const id of area.stays) {
+      pin(
         id,
-        p: pois[id],
-        kind: 'camp',
-        label: campInfo[id].name,
-        active: id === trip.camp,
-        click: () => {
-          a.showPanel('camps')
-          a.update({ camp: id })
+        swiss ? 'camp' : 'stay',
+        campInfo[id].name,
+        trip.camp === id || !!trip.nights?.includes(id),
+        () => {
+          if (swiss) a.update({ camp: id })
+          else a.toggleNight(id)
+          mapRef.current?.locate(pois[id].x, pois[id].z, swiss ? 1680 : area.terrain.span * 0.23)
         },
-      })
+      )
     }
-  if (panel === 'trails' || panel === 'camps' || a.mapRoute) {
-    markers.push({
-      id: 'start',
-      kind: 'base',
-      p: pois.station,
-      label: '缆车上站',
-      click: () => a.showPanel('trails'),
-    })
-    if (panel === 'camps')
-      markers.push({
-        id: 'lower',
-        kind: 'base',
-        p: pois.lower,
-        label: '缆车下站',
-        click: () => mapRef.current?.locate(pois.lower.x, pois.lower.z, 880),
-      })
-  }
-  if (panel !== 'camps') {
-    if (a.mapSpots)
-      for (const id of [trip.spot, ...keys(spots).filter((k) => k !== trip.spot)]) {
-        markers.push({
-          id,
-          p: spots[id],
-          kind: 'spot',
-          label: sceneInfo[id].name,
-          active: id === trip.spot,
-          click: () => a.selectSpot(id),
+    if (swiss) {
+      pin('station', 'base', '缆车上站')
+      pin('lower', 'base', '缆车下站')
+    }
+  } else {
+    if (!swiss) {
+      if (area.peak)
+        pin(area.peak, 'peak', area.label, false, () => {
+          if (area.id === 'meili') a.showPanel('shoot')
+          else mapRef.current?.locate(pois[area.subject].x, pois[area.subject].z, 8500)
         })
+      if (area.id === 'kongque') {
+        pin('saddle', 'poi', '孔雀山垭口', false, () => a.selectSpot('passView'))
+        pin('peacock', 'peak', '孔雀山')
+        pin('pondLookout', 'spot', '倒影观景点', false, () => a.selectSpot('tarn'))
+        if (panel === 'trails' || tunnel) {
+          pin('tunnelWest', 'base', '隧道西口')
+          pin('tunnelEast', 'base', '隧道东口')
+        }
       }
-    if (a.mapRoute && panel === 'trails' && !a.mapSpots)
-      markers.push({ id: 'end', kind: 'end', p: spots.shore, label: '西岸码头' })
-    markers.push({
-      id: 'lake',
-      p: pois.lake,
-      kind: 'lake',
-      label: '厄希嫩湖',
-      click: () => a.go('scenic'),
-    })
-    if (a.mapFocus !== 'dolden')
-      markers.push({
-        id: 'dolden',
-        p: pois.dolden,
-        kind: 'peak',
-        label: '多尔登峰',
-        click: () => mapRef.current?.locate(pois.dolden.x, pois.dolden.z, 2500),
-      })
-    if (a.mapFocus !== 'bluemlisalp')
-      markers.push({
-        id: 'bluemlisalp',
-        p: pois.bluemlisalp,
-        kind: 'peak',
-        label: '布吕姆利萨尔普峰',
-        click: () => mapRef.current?.locate(pois.bluemlisalp.x, pois.bluemlisalp.z, 2500),
-      })
+      if (area.id === 'kailash') {
+        if (trip.trail === 'kora' || trip.trail === 'northern' || !panel)
+          pin('passDolma', 'poi', '卓玛拉山口', false, () => a.selectSpot('dolma'))
+        pin('darchen', 'poi', '塔钦一带', false, () => a.showPanel('camps'))
+        pin('dirapuk', 'poi', '止热寺', false, () => a.selectSpot('northFace'))
+        pin('zutrulpuk', 'poi', '尊追普寺一带', false, () => a.showPanel('camps'))
+      }
+      if (track.gaps?.length && panel === 'trails' && a.mapRoute) {
+        for (const g of track.gaps) {
+          const p = atDistance(trip.trail, g.at)
+          markers.unshift({
+            id: 'gap-' + g.index,
+            label: '缺口 ' + g.span + ' m',
+            kind: 'gap',
+            p,
+            active: true,
+            click: () => mapRef.current?.locate(p.x, p.z, 1350),
+          })
+        }
+      }
+      if (area.id === 'meili' && panel === 'trails') {
+        if (trip.trail === 'binghu') {
+          pin('upperVillage', 'base', '雨崩上村', false, () => a.selectSpot('yubeng'))
+          pin('iceLake', 'spot', '冰湖观景区', false, () => a.selectSpot('iceLake'))
+          pin('meadow', 'poi', '笑农牧场')
+        } else {
+          pin('lowerVillage', 'base', '雨崩下村')
+          pin('waterfallEnd', 'end', '神瀑线终点')
+        }
+      }
+    } else if (a.mapRoute || panel === 'trails') {
+      pin('station', 'base', '缆车上站', false, () => a.showPanel('trails'))
+    }
+    if (a.mapSpots && area.id !== 'kongque')
+      for (const key of [trip.spot, ...area.spots.filter((k) => k !== trip.spot)]) {
+        pin(key, 'spot', sceneInfo[key].name, key === trip.spot, () => a.selectSpot(key))
+      }
+    if (swiss) {
+      if (a.mapRoute && panel === 'trails' && !a.mapSpots) pin('shore', 'end', '西岸码头')
+      pin('lake', 'lake', '厄希嫩湖', false, () => a.go('scenic'))
+      pin('dolden', 'peak', '多尔登峰')
+      pin('bluemlisalp', 'peak', '布吕姆利萨尔普峰')
+    }
+    if (panel === null && a.mapCamps)
+      for (const key of area.stays) {
+        if (swiss || trip.nights?.includes(key))
+          pin(key, swiss ? 'camp' : 'stay', campInfo[key].name, key === trip.camp, () =>
+            a.showPanel('camps'),
+          )
+      }
   }
   const paint = useRef<(o: Overlay) => void>(() => {})
   paint.current = ({ project, angle, pixels, width, height }) => {
@@ -190,23 +251,35 @@ export default function Terrain() {
       scale.current.style.width = (meters * pixels).toFixed(2) + 'px'
       scale.current.textContent = meters >= 1000 ? meters / 1000 + ' km' : meters + ' m'
     }
-    if (panel !== 'camps' && a.mapRoute) {
+    const drawLayer = (g: SVGGElement | null, outline: string, done = '') => {
+      if (!g) return
+      for (const p of g.children) p.setAttribute('d', p.classList.contains('completed') ? done : outline)
+    }
+    const segment = (from: Place, to: Place) =>
+      'M' + project(from).join(',') + 'L' + project(to).join(',')
+    drawLayer(secondary.current, '')
+    if (shooting) drawLayer(line.current, segment(spots[trip.spot], pois.kawa))
+    else if (panel === 'camps') {
+      drawLayer(line.current, swiss ? segment(pois.lower, pois.station) : '')
+    } else if (a.mapRoute) {
       const { outline, done } = surfaceLine(
         track.points,
         project,
-        walk === null ? null : walk * track.length,
+        walk === null || panel !== 'trails' ? null : walk * track.length,
+        track.gaps,
       )
-      for (const p of line.current.children)
-        p.setAttribute('d', p.classList.contains('completed') ? done : outline)
-    } else if (panel === 'camps') {
-      const from = project(pois.lower),
-        to = project(pois.station)
-      for (const p of line.current.children)
-        p.setAttribute(
-          'd',
-          p.classList.contains('completed') ? '' : 'M' + from.join(',') + 'L' + to.join(','),
+      drawLayer(line.current, outline, done)
+      if (area.activity === 'road') {
+        const other = trails[tunnel ? 'oldRoad' : 'tunnel']
+        drawLayer(secondary.current, surfaceLine(other.points, project, null).outline)
+      }
+      if (area.activity === 'kora' && trip.trail !== 'kora') {
+        drawLayer(
+          secondary.current,
+          surfaceLine(trails.kora.points, project, null, trails.kora.gaps).outline,
         )
-    }
+      }
+    } else drawLayer(line.current, '')
     const occupied: number[][] = []
     for (const [i, pin] of markers.entries()) {
       const el = holder.current.children[i] as HTMLElement
@@ -228,12 +301,21 @@ export default function Terrain() {
   useEffect(() => {
     const controller = new AbortController()
     setStatus('loading')
+    canvas.current?.addEventListener(
+      'webglcontextlost',
+      (e) => {
+        e.preventDefault()
+        setSoftware(true)
+      },
+      { signal: controller.signal },
+    )
     terrain(
       canvas.current!,
       latest.current,
       (o) => paint.current(o),
       controller.signal,
       () => onMotion.current(),
+      software,
     )
       .then((t) => {
         if (controller.signal.aborted || !t) return
@@ -245,27 +327,34 @@ export default function Terrain() {
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          console.error(err)
-          setStatus('failed')
+          if (!software) setSoftware(true)
+          else {
+            console.error(err)
+            setStatus('failed')
+          }
         }
       })
     return () => {
       controller.abort()
       mapRef.current = null
     }
-  }, [mapRef, reload])
+  }, [mapRef, reload, software])
   useEffect(() => {
     if (a.mapFocus && (status === '3d' || status === 'fallback')) {
-      const p = pois[a.mapFocus]
-      mapRef.current?.locate(p.x, p.z, a.mapFocus === 'waterfall' ? 1980 : 2640)
+      const p = position(a.mapFocus)
+      if (p) mapRef.current?.locate(p.x, p.z, a.area.terrain.span * 0.21)
     }
   }, [status, a.mapFocus, mapRef])
   useEffect(() => {
     engine.current?.set(settings)
-  }, [settings, a.mapRoute, a.mapSpots, a.mapCamps, trip.camp, a.mapFocus])
+  }, [settings, a.mapRoute, a.mapSpots, a.mapCamps, trip.camp, trip.nights, a.mapFocus])
   return (
     <div className="world">
-      <canvas ref={canvas} aria-label="厄希嫩湖三维地形，可拖动旋转，按住 Shift 拖动平移" />
+      <canvas
+        key={String(software) + reload}
+        ref={canvas}
+        aria-label={area.title + '三维地形，可拖动旋转，按住 Shift 拖动平移'}
+      />
       {status === 'loading' && (
         <div className="loading-map">
           <LoaderCircle className="spin" size={19} />
@@ -280,12 +369,20 @@ export default function Terrain() {
       <svg
         className={
           'route-overlay' +
-          (panel === 'camps' ? ' cable-line' : '') +
-          (track.preview ? ' preview-route' : '')
+          (panel === 'camps' || shooting ? ' cable-line' : '') +
+          (swiss && track.preview ? ' preview-route' : '') +
+          (tunnel ? ' tunnel-line' : '')
         }
         aria-hidden="true"
       >
-        <g ref={line} style={{ display: a.mapRoute || panel === 'camps' ? 'block' : 'none' }}>
+        <g
+          ref={secondary}
+          className={'secondary-line' + (trip.trail === 'oldRoad' ? ' underground' : '')}
+        >
+          <path className="shadow-line" />
+          <path className="comparison-line" />
+        </g>
+        <g ref={line}>
           <path className="shadow-line" />
           <path className="trail-line" />
           <path className="completed" />
@@ -312,7 +409,13 @@ export default function Terrain() {
       </div>
       <div className="credits">
         <div className="map-scale" ref={scale} />
-        <External href={links.topo}>©swisstopo</External>
+        {swiss ? (
+          <External href={links.topo}>©swisstopo</External>
+        ) : (
+          <External href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM">
+            Copernicus DEM · Sentinel-2
+          </External>
+        )}
         <External href={links.osm}>© OpenStreetMap</External>
       </div>
       {!panel && (
@@ -320,7 +423,10 @@ export default function Terrain() {
           <button className="map-summary glass" onClick={() => a.showPanel('trails')}>
             <Route size={17} />
             {trailInfo[trip.trail].name}
-            <span>{km(track.length)}</span>
+            <span>
+              {trip.trail === 'kora' ? '已记录 ' : ''}
+              {km(track.length)}
+            </span>
             <ArrowUpRight size={14} />
           </button>
           <div className="map-help">

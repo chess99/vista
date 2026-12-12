@@ -1,7 +1,6 @@
 import {
   atDistance,
   highSpots,
-  keys,
   spots,
   trailDistance,
   trailInfo,
@@ -10,12 +9,13 @@ import {
   type TrailId,
   type Trip,
 } from './data/place.ts'
-import { bound, formatTime, swissInstant, zurichTime } from './sun.ts'
+import { bound, formatTime, localInstant, localTime } from './sun.ts'
+import { destinations, trailArea } from './data/catalog.ts'
 
 // 只在已选路线附近提供出发时间。营地到缆车、缆车排队和步道外的接驳都需另外规划。
 export function nearby(id: TrailId) {
   if (trails[id].preview) return []
-  return keys(spots).filter(
+  return trailArea(id).spots.filter(
     (key) => !highSpots.includes(key) && trailDistance(id, spots[key]).closest <= 50,
   )
 }
@@ -46,8 +46,9 @@ export function departure(t: Trip, spot: SpotId = t.spot) {
   const hike = approachMinutes(t.trail, at)
   const buffer = t.buffer ?? 15
   function back(min: number) {
-    const when = new Date(+swissInstant(t.date, t.minute) - min * 60_000)
-    const key = zurichTime(when)
+    const zone = destinations[t.destination].timeZone
+    const when = new Date(+localInstant(t.date, t.minute, zone) - min * 60_000)
+    const key = localTime(when, zone)
     const prev = key > t.minute + 720
     return (prev ? '前一日 ' : '') + formatTime(key)
   }
