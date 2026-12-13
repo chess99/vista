@@ -9,6 +9,8 @@ import {
   clearArea,
   exportPack,
   inventory,
+  type CacheId,
+  cityPack,
   localPacks,
   megabytes,
   standalone,
@@ -19,7 +21,8 @@ import { download } from '../storage'
 export function OfflinePacks() {
   const w = useWorld()
   const j = w.journeys.list.find((item) => item.id === w.journeys.selected)!
-  const stops = Array.from(new Set(j.stops.map((v) => v.trip.destination)))
+  const hasWalk = j.stops.some((v) => 'walk' in v)
+  const stops = Array.from(new Set(j.stops.flatMap((v) => ('trip' in v ? [v.trip.destination] : []))))
   const [chosen, setChosen] = useState<AreaId[]>(
     stops.length
       ? stops.filter((id) => w.available.includes(id))
@@ -28,21 +31,26 @@ export function OfflinePacks() {
         : w.available,
   )
   const [include, attach] = useState(false)
-  const [local, stored] = useState<AreaId[]>([])
+  const [local, stored] = useState<CacheId[]>([])
+  const [citySize, setCitySize] = useState(0)
   const [progress, show] = useState('')
   const [error, fail] = useState('')
   const [success, done] = useState('')
-  const [remove, confirm] = useState<AreaId | null>(null)
+  const [remove, confirm] = useState<CacheId | null>(null)
   const controller = useRef<AbortController | null>(null)
-  const canAttach = stops.length > 0 && stops.every((id) => chosen.includes(id))
+  const canAttach = !hasWalk && stops.length > 0 && stops.every((id) => chosen.includes(id))
   const total = chosen.reduce((s, id) => s + inventory[id].size, 0)
   useEffect(() => {
+    if (canStore())
+      cityPack()
+        .then((pack) => setCitySize(pack.size))
+        .catch(() => {})
     localPacks()
       .then(stored)
       .catch(() => fail('无法访问缓存，仍可下载单文件版。'))
     return () => controller.current?.abort()
   }, [])
-  async function action(job: 'store' | 'remove' | 'export', id?: AreaId) {
+  async function action(job: 'store' | 'remove' | 'export', id?: CacheId) {
     if (controller.current) return
     const c = new AbortController()
     controller.current = c
@@ -155,7 +163,49 @@ export function OfflinePacks() {
             </div>
           )
         })}
-        {stops.length > 0 && (
+        {canStore() && (
+          <div className="download-row walk-cache">
+            <div className="pack-toggle">
+              <img alt="" src="./covers/yuxi-sm.webp" />
+              <span>
+                <b>云南玉溪</b>
+                <small>
+                  浏览器离线漫游{citySize ? ' · ' + megabytes(citySize) : ''}
+                  {local.includes('yuxi') ? ' · 已缓存' : ''}
+                </small>
+              </span>
+            </div>
+            {remove === 'yuxi' ? (
+              <button className="caution-text" onClick={() => action('remove', 'yuxi')}>
+                确认移除
+              </button>
+            ) : local.includes('yuxi') ? (
+              <button
+                className="icon-button"
+                aria-label="移除云南玉溪缓存"
+                disabled={!!progress}
+                onClick={() => confirm('yuxi')}
+              >
+                <Trash2 size={15} />
+              </button>
+            ) : (
+              <button
+                className="icon-button"
+                aria-label="缓存云南玉溪"
+                disabled={!!progress}
+                onClick={() => action('store', 'yuxi')}
+              >
+                <Download size={16} />
+              </button>
+            )}
+          </div>
+        )}
+        {hasWalk && (
+          <p className="fine">
+            玉溪的区域地形和三维漫游可缓存在此浏览器。单文件版仅包含勾选的摄影目的地，含玉溪的旅程可在「我的旅程」导出完整行程单。
+          </p>
+        )}
+        {!hasWalk && stops.length > 0 && (
           <label className="incl-plan">
             <input
               type="checkbox"

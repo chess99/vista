@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle, X } from 'lucide-react'
 import { areaIds, restoreId, destinations, type AreaId } from '../data/catalog'
 import { loadRegion, sceneFile } from '../data/place'
@@ -14,16 +14,41 @@ import {
   type Library,
   type Journeys,
   type Snapshot,
+  type TravelView,
 } from '../personal'
 import { WorldContext, type Overlay, type Access } from '../world'
-import { writeLocal } from '../storage'
+import { localKeys, writeLocal } from '../storage'
 import { Atlas } from './Atlas'
 import { JourneyBook } from './JourneyBook'
 import { OfflinePacks } from './OfflinePacks'
 import { installedAreas } from '../assets'
+import { fromQuery, onlineEdition, regionUrl, validWalk, type Walk } from '../walks'
+import { Journal, journalKey, recentKey, recents, rememberStop } from '../../shared/records'
+const WalkRegion = lazy(() => import('./WalkRegion'))
+const TravelLog = lazy(() => import('./TravelLog'))
+const params = () => new URLSearchParams(location.search)
+function initialPanel(): Overlay {
+  const panel = params().get('panel')
+  if (!onlineEdition()) return null
+  if (panel === 'journey') return 'journal'
+  if (panel === 'album' || panel === 'visits' || panel === 'liked') return panel
+  return null
+}
+function walkEntry() {
+  const p = params()
+  return onlineEdition() && p.get('place') === 'yuxi' ? fromQuery(p) : null
+}
+function replaceURL(url: string) {
+  if (onlineEdition() && location.protocol.startsWith('http')) history.replaceState(null, '', url)
+}
 
 function startFor(library: Library, available: AreaId[]) {
   const params = new URLSearchParams(location.search)
+  if (
+    onlineEdition() &&
+    (walkEntry() || initialPanel() || (!params.has('place') && validWalk(recents()[0])))
+  )
+    return null
   const entry = restoreId(params.get('place'))
   if (params.has('atlas') && available.length > 1) return null
   const id = entry ?? library.active
@@ -39,16 +64,26 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
   const [journeys, setJourneys] = useState(getJourneys)
   const [entry, setEntry] = useState<{ snapshot: Snapshot; revision: number } | null>(null)
   const [start] = useState(() => startFor(library, available))
-  const [browsing, setBrowsing] = useState(!start)
+  const [walk, setWalk] = useState<Walk | null>(() => walkEntry())
+  const [browsing, setBrowsing] = useState(!start && (!walk || params().has('atlas')))
+  const [journal, setJournal] = useState(() => new Journal())
+  const [albumVersion, setAlbumVersion] = useState(0)
+  const syncJournal = useCallback(() => setJournal(new Journal()), [])
+  const refreshAlbum = useCallback(() => setAlbumVersion((v) => v + 1), [])
   const [busy, setBusy] = useState<AreaId | null>(null)
   const [error, setError] = useState('')
   const [warn, setWarning] = useState('')
-  const [overlay, setOverlay] = useState<Overlay>(null)
+  const [overlay, setOverlay] = useState<Overlay>(initialPanel)
   const request = useRef<AbortController | null>(null)
   const live = useRef(library)
   const show = useCallback((p: Overlay) => {
     setOverlay(p)
     setError('')
+    if (params().has('panel')) {
+      const page = new URL(location.href)
+      page.searchParams.delete('panel')
+      replaceURL(page.href)
+    }
   }, [])
   const store = useCallback((next: Library) => {
     live.current = next
@@ -111,6 +146,11 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
         memory: { ...next.memory, [id]: shot },
         recent: [id, ...next.recent.filter((k) => k !== id)].slice(0, 20),
       })
+      setWalk(null)
+      if (onlineEdition()) {
+        rememberStop(id, { site: id, index: 0, light: 'day' })
+        replaceURL('./?place=' + id)
+      }
       setEntry((e) => ({ snapshot: shot, revision: (e?.revision ?? 0) + 1 }))
       setOverlay(null)
       setBrowsing(false)
@@ -131,6 +171,34 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
     if (start) void enter(start)
     return () => request.current?.abort()
   }, [])
+  useEffect(() => {
+    const restore = () => {
+      const next = getLibrary()
+      live.current = next
+      setLibrary(next)
+      setJourneys(getJourneys())
+      syncJournal()
+      refreshAlbum()
+    }
+    const storage = (e: StorageEvent) => {
+      if (e.key === journalKey || e.key === recentKey) syncJournal()
+      if (e.key === journeyKey()) setJourneys(getJourneys())
+      if (e.key === localKeys.library) {
+        const next = getLibrary()
+        live.current = next
+        setLibrary(next)
+      }
+    }
+    const page = (e: PageTransitionEvent) => {
+      if (e.persisted) restore()
+    }
+    window.addEventListener('storage', storage)
+    window.addEventListener('pageshow', page)
+    return () => {
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('pageshow', page)
+    }
+  }, [refreshAlbum, syncJournal])
   const close = () => {
     if (busy) {
       cancel()
@@ -138,7 +206,13 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
       return
     }
     if (overlay) show(null)
-    else if (entry) {
+    else if (walk) {
+      setBrowsing(false)
+      replaceURL(regionUrl(walk))
+      document.title = '玉溪地形 · 远境 Vista'
+    } else if (entry) {
+      replaceURL('./?place=' + entry.snapshot.trip.destination)
+      document.title = destinations[entry.snapshot.trip.destination].title + ' · 远境 Vista'
       setBrowsing(false)
       setError('')
     } else if (library.active && available.includes(library.active))
@@ -153,9 +227,31 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
   const value = {
     library,
     journeys,
+    walk,
+    journal,
+    syncJournal,
+    refreshAlbum,
+    albumVersion,
+    likeSite: (id: string) => {
+      journal.toggle(id)
+      if (journal.saved) syncJournal()
+      else {
+        setJournal(Object.assign(new Journal(), journal))
+        setWarning('浏览器存储不可用，本次收藏仅在当前页面保留。')
+      }
+    },
+    map: (location: Walk) => {
+      cancel()
+      setEntry(null)
+      setWalk(location)
+      setOverlay(null)
+      setBrowsing(false)
+      replaceURL(regionUrl(location))
+      document.title = '玉溪地形 · 远境 Vista'
+    },
     available,
     current:
-      library.active && available.includes(library.active)
+      !walk && library.active && available.includes(library.active)
         ? (library.memory[library.active] ?? null)
         : null,
     busy,
@@ -170,16 +266,18 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
     save,
     open: () => {
       cancel()
+      replaceURL(walk ? regionUrl(walk, true) : './?atlas')
+      document.title = '地图集 · 远境 Vista'
       setBrowsing(true)
       setOverlay(null)
     },
     close,
     show,
-    add: (shot: Snapshot) => {
+    add: (shot: TravelView) => {
       save(insertStop(journeys, shot))
       show('journal')
     },
-    favorite: (id: AreaId) => {
+    favorite: (id: AreaId | 'yuxi') => {
       const p = live.current
       store({
         ...p,
@@ -194,7 +292,24 @@ export function WorldProvider({ render }: { render: (s: Snapshot, revision: numb
           {render(entry.snapshot, entry.revision)}
         </div>
       )}
+      {walk && !browsing && (
+        <Suspense
+          fallback={
+            <div className="loading-map">
+              <LoaderCircle className="spin" />
+              载入玉溪地形
+            </div>
+          }
+        >
+          <WalkRegion />
+        </Suspense>
+      )}
       {browsing && <Atlas />}
+      {(overlay === 'visits' || overlay === 'liked' || overlay === 'album') && (
+        <Suspense fallback={<div className="atlas-notice">打开旅行手记</div>}>
+          <TravelLog />
+        </Suspense>
+      )}
       {overlay === 'journal' && <JourneyBook />}
       {overlay === 'offline' && <OfflinePacks />}
       {busy && (

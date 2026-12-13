@@ -16,6 +16,7 @@ import {
   localKeys,
   photoName,
   readPhotos,
+  type AlbumPhoto,
   removePhoto,
   writeLocal,
   type Picture,
@@ -86,7 +87,7 @@ export function useJourney(entry: Snapshot) {
   const [grid, setGrid] = useState(true)
   const [original, setOriginal] = useState(false)
   const [flash, setFlash] = useState(false)
-  const [gallery, setGallery] = useState<Picture[]>([])
+  const [gallery, setGallery] = useState<AlbumPhoto[]>([])
   const [opened, setOpened] = useState<Picture | null>(null)
   const [ready, markReady] = useState<SpotId | null>(null)
   const [toast, setToast] = useState('')
@@ -425,9 +426,7 @@ export function useJourney(entry: Snapshot) {
     const fullscreen = () => setFull(!!document.fullscreenElement)
     window.addEventListener('resize', resize)
     document.addEventListener('fullscreenchange', fullscreen)
-    readPhotos()
-      .then(setGallery)
-      .catch(() => setUnavailable(true))
+
     return () => {
       window.removeEventListener('resize', resize)
       document.removeEventListener('fullscreenchange', fullscreen)
@@ -436,6 +435,19 @@ export function useJourney(entry: Snapshot) {
       ambiance.current?.dispose()
     }
   }, [])
+  useEffect(() => {
+    let live = true
+    readPhotos()
+      .then((pics) => {
+        if (live) setGallery(pics)
+      })
+      .catch(() => {
+        if (live) setUnavailable(true)
+      })
+    return () => {
+      live = false
+    }
+  }, [world.albumVersion])
   useEffect(() => {
     if (playing) return
     world.remember(shot)

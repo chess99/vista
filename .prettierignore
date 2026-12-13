@@ -1,4 +1,5 @@
 src/data/region.json
+shared/generated/
 dist/
 release/
 public/

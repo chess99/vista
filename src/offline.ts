@@ -2,44 +2,70 @@ import { asset } from './assets'
 import { areaIds, coverPath, type AreaId } from './data/catalog'
 import inventory from './data/inventory.json' with { type: 'json' }
 import type { JourneyPlan } from './personal'
+export type CacheId = AreaId | 'yuxi'
 export { inventory }
+type FileEntry = { path: string; size: number; sha256: string; type?: string; decoded?: string }
+type Pack = { revision: string; size: number; files: FileEntry[] }
+const cityManifest = 'regions/yuxi-pack.json'
+let walkPack: Promise<Pack> | null = null
+export function cityPack() {
+  walkPack ??= fetch('./' + cityManifest)
+    .then(async (response) => {
+      if (!response.ok) throw Error('无法获取玉溪离线清单')
+      const pack: Pack = await response.json()
+      if (
+        !Array.isArray(pack.files) ||
+        !pack.files.length ||
+        !pack.files.every(
+          (f) =>
+            /^(?:yuxi|regions\/yuxi)\//.test(f.path) &&
+            !f.path.includes('..') &&
+            /^[a-f0-9]{64}$/.test(f.sha256),
+        )
+      )
+        throw Error('玉溪离线清单异常')
+      return pack
+    })
+    .catch((e) => {
+      walkPack = null
+      throw e
+    })
+  return walkPack
+}
+const lookup = async (id: CacheId): Promise<Pack> => (id === 'yuxi' ? cityPack() : inventory[id])
 export const standalone = () => Boolean(document.documentElement.dataset.packs)
 export const canStore = () =>
   !standalone() && import.meta.env.PROD && 'serviceWorker' in navigator && 'caches' in window
-const prefix = (id: AreaId) => 'alpine-vista-area:' + id + ':'
-const keyFor = (id: AreaId) => prefix(id) + inventory[id].revision
+const prefix = (id: CacheId) => 'alpine-vista-area:' + id + ':'
+const keyFor = (id: CacheId, pack: Pack) => prefix(id) + pack.revision
 export const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1) + ' MB'
 type Progress = (current: number, total: number) => void
 export async function localPacks() {
   if (!canStore()) return []
-  const ready: AreaId[] = []
-  for (const id of areaIds) {
-    if (!(await caches.has(keyFor(id)))) continue
-    const store = await caches.open(keyFor(id))
-    const entries = await store.keys()
-    if (
-      inventory[id].files.every((f) =>
-        entries.some((req) => req.url === new URL('./' + f.path, location.href).href),
-      )
-    )
-      ready.push(id)
+  const ready: CacheId[] = []
+  for (const id of [...areaIds, 'yuxi'] as const) {
+    const pack = await lookup(id).catch(() => null)
+    if (!pack || !(await caches.has(keyFor(id, pack)))) continue
+    const store = await caches.open(keyFor(id, pack))
+    const entries = new Set((await store.keys()).map((req) => req.url))
+    if (pack.files.every((f) => entries.has(new URL('./' + f.path, location.href).href))) ready.push(id)
   }
   return ready
 }
-async function verified(path: string, hash: string | undefined, signal: AbortSignal) {
+async function verified(path: string, hash: string | undefined, signal: AbortSignal, decoded?: string) {
   const r = await fetch(asset(path), { signal })
   if (!r.ok) throw Error('资源不可用 · ' + path)
   const bytes = await r.arrayBuffer()
   if (hash) {
     const digest = await crypto.subtle.digest('SHA-256', bytes)
     const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-    if (actual !== hash) throw Error('资源校验失败 · ' + path)
+    if (actual !== hash && actual !== decoded) throw Error('资源校验失败 · ' + path)
   }
   return bytes
 }
-export async function clearArea(id: AreaId, olderOnly = false) {
+export async function clearArea(id: CacheId, keep?: string) {
   for (const name of await caches.keys())
-    if (name.startsWith(prefix(id)) && (!olderOnly || name !== keyFor(id))) await caches.delete(name)
+    if (name.startsWith(prefix(id)) && name !== keep) await caches.delete(name)
 }
 function mime(path: string) {
   return path.endsWith('.webp')
@@ -48,22 +74,31 @@ function mime(path: string) {
       ? 'application/json'
       : 'application/octet-stream'
 }
-export async function cacheArea(id: AreaId, progress: Progress, signal: AbortSignal) {
+export async function cacheArea(id: CacheId, progress: Progress, signal: AbortSignal) {
   if (!canStore()) throw Error('当前浏览器不支持缓存，请导出离线文件')
-  const pack = inventory[id],
-    name = keyFor(id)
+  const pack = await lookup(id)
+  const name = keyFor(id, pack)
   const store = await caches.open(name)
   let count = 0
   try {
-    for (const file of pack.files) {
-      const bytes = await verified(file.path, file.sha256, signal)
+    const write = async (file: FileEntry) => {
+      const bytes = await verified(file.path, file.sha256, signal, file.decoded)
+      signal.throwIfAborted()
       await store.put(
         './' + file.path,
-        new Response(bytes, { headers: { 'content-type': mime(file.path) } }),
+        new Response(bytes, { headers: { 'content-type': file.type ?? mime(file.path) } }),
       )
       progress(++count, pack.files.length)
     }
-    await clearArea(id, true)
+    const width = id === 'yuxi' ? 6 : 1
+    for (let i = 0; i < pack.files.length; i += width) {
+      const done = await Promise.allSettled(pack.files.slice(i, i + width).map(write))
+      const failed = done.find((r) => r.status === 'rejected')
+      if (failed) throw failed.reason
+    }
+    signal.throwIfAborted()
+    if (id === 'yuxi') await store.put('./' + cityManifest, Response.json(pack))
+    await clearArea(id, name)
   } catch (err) {
     await caches.delete(name)
     throw err
@@ -109,7 +144,7 @@ export async function exportPack(
   signal: AbortSignal,
 ) {
   const ids = areaIds.filter((id) => areas.includes(id))
-  if (!ids.length || plan?.stops.some((s) => !ids.includes(s.trip.destination)))
+  if (!ids.length || plan?.stops.some((s) => 'walk' in s || !ids.includes(s.trip.destination)))
     throw Error('请包含旅程涉及的全部地点')
   const html = await offlineCore(signal)
   const files: Array<{ path: string; sha256?: string }> = ids.flatMap((k) => inventory[k].files)

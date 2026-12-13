@@ -39,7 +39,7 @@ test('只加载已选择的地点，收藏、取消预览和每地的状态记�
     if (match) packs.push(match[1])
   })
   await page.goto('/')
-  await expect(page.locator('.atlas-cards .atlas-place')).toHaveCount(4)
+  await expect(page.locator('.atlas-cards .atlas-place')).toHaveCount(5)
   expect(packs).toEqual([])
   await page.getByLabel('搜索目的地').fill('德贡公路')
   await expect(page.locator('.atlas-cards .atlas-place')).toHaveCount(1)

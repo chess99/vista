@@ -11,7 +11,6 @@ import {
   Compass,
   Download,
   FileDown,
-  Images,
   MapPin,
   Route,
   Tent,
@@ -23,6 +22,7 @@ import { destinations, coverPath } from '../data/catalog'
 import { asset } from '../assets'
 import { MountainPanel, NightsPanel } from './LocalExperiences'
 import { useApp } from '../useJourney'
+import { SharedAlbum } from './SharedAlbum'
 import { download, photoName, type Plan, type Picture } from '../storage'
 import {
   campInfo,
@@ -346,7 +346,12 @@ function TripBook() {
       ) : tab === 1 ? (
         <SavedPlans back={() => setTab(0)} />
       ) : (
-        <Album />
+        <SharedAlbum photos={a.gallery} openMountain={a.setOpened}>
+          <button className="primary" onClick={() => a.go('camera')}>
+            <Camera size={16} />
+            去取景
+          </button>
+        </SharedAlbum>
       )}
     </>
   )
@@ -662,48 +667,6 @@ function SavedPlans({ back }: { back: () => void }) {
           <button className="secondary" onClick={back}>
             查看当前行程 <ChevronRight size={15} />
           </button>
-        </div>
-      )}
-    </div>
-  )
-}
-function Album() {
-  const a = useApp()
-  const [scope, choose] = useState('all')
-  const ids = [...new Set(a.gallery.map((pic) => pic.trip.destination))]
-  return (
-    <div className="sheet-scroll">
-      {ids.length > 1 && (
-        <div className="album-filters">
-          {['all', ...ids].map((id) => (
-            <button key={id} aria-pressed={scope === id} onClick={() => choose(id)}>
-              {id === 'all' ? '全部' : destinations[id as keyof typeof destinations].title}
-            </button>
-          ))}
-        </div>
-      )}
-      {!a.gallery.length ? (
-        <div className="empty">
-          <Images />
-          <h3>相册里还没有照片</h3>
-          <button className="primary" onClick={() => a.go('camera')}>
-            <Camera size={16} />
-            去取景
-          </button>
-        </div>
-      ) : (
-        <div className="album-grid">
-          {a.gallery
-            .filter((p) => scope === 'all' || scope === p.trip.destination || ids.length < 2)
-            .map((pic) => (
-              <button key={pic.id} onClick={() => a.setOpened(pic)}>
-                <LocalImage blob={pic.image} alt={sceneInfo[pic.trip.spot].name} />
-                <span>
-                  {sceneInfo[pic.trip.spot].name}
-                  <small>{formatTime(pic.trip.minute)}</small>
-                </span>
-              </button>
-            ))}
         </div>
       )}
     </div>

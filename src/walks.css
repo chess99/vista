@@ -1,0 +1,466 @@
+/* 主地图集中的区域目的地 */
+.atlas-hub .atlas-log {
+  --fill: #10202d69;
+}
+.atlas-hub .region-card .atlas-pick small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.atlas-hub .region-card .atlas-pick small svg {
+  color: var(--gold);
+}
+.atlas-hub .atlas-pick span,
+.atlas-hub .atlas-pick strong,
+.atlas-hub .atlas-pick small {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.atlas-hub .atlas-place {
+  min-width: 0;
+}
+.atlas-hub .atlas-pick img {
+  flex-shrink: 0;
+}
+.atlas-hub .walk-title {
+  max-width: calc(100vw - var(--sheet) - var(--edge-in) * 2 - clamp(215px, 23vw, 346px));
+}
+.atlas-hub.in-yuxi .atlas-cover img {
+  object-position: center;
+}
+.in-yuxi .atlas-shade {
+  background:
+    linear-gradient(180deg, #04142373, transparent 28%, #04182724 45%, #03152897 81%, #04121fd4),
+    linear-gradient(90deg, #112836bd, #0c203395 21%, transparent 78%);
+}
+.atlas-hub .walk-title .long-name {
+  font-size: clamp(36px, 3.9vw, 75px);
+}
+.atlas-hub .walk-title .atlas-caption {
+  margin-top: 14px;
+}
+.walk-features {
+  display: flex;
+  gap: 9px;
+  margin-top: 21px;
+  width: min(100%, 419px);
+}
+.walk-features button {
+  flex: 1;
+  max-width: 94px;
+  min-width: 71px;
+  aspect-ratio: 1.34;
+  position: relative;
+  background: #142536;
+  isolation: isolate;
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow: var(--soft);
+}
+.walk-features img,
+.walk-features button:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.walk-features button:after {
+  content: '';
+  background: linear-gradient(transparent 20%, #010f2066 55%, #020e1edb);
+  border: 1px solid #ffffff50;
+  border-radius: inherit;
+  z-index: -1;
+  box-sizing: border-box;
+}
+.walk-features button[aria-pressed='true']:after {
+  border: 2px solid var(--gold);
+}
+.walk-features button:hover:after {
+  border-color: white;
+}
+.walk-features span {
+  font-size: 12px;
+  font-weight: 560;
+  text-shadow: 0 1px 2px #000;
+  align-self: flex-end;
+  padding-bottom: 8px;
+  white-space: nowrap;
+}
+.atlas-actions .region-small-map {
+  display: none;
+}
+.walk-title .atlas-actions {
+  margin-top: 21px;
+}
+.atlas-hub:has(.region-card) .atlas-pick {
+  height: clamp(69px, 9.14vh, 92px);
+}
+.atlas-cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+.atlas-cards .atlas-none {
+  grid-column: 1/-1;
+}
+@media (max-width: 1160px) {
+  .atlas-hub .walk-title {
+    max-width: calc(100vw - var(--sheet) - var(--edge-in) * 2 - 191px);
+  }
+  .walk-features {
+    gap: 7px;
+  }
+}
+@media (max-width: 960px) {
+  .atlas-hub .walk-title {
+    max-width: calc(100vw - var(--sheet) - var(--edge-in) * 2 - 48px);
+  }
+  .atlas-actions .region-small-map {
+    display: inline-flex;
+  }
+  .walk-title .atlas-actions {
+    gap: 8px;
+  }
+  .walk-title .atlas-actions .add-walk {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    padding: 0;
+  }
+  .add-walk span,
+  .atlas-head .atlas-log span {
+    display: none;
+  }
+  .atlas-head .atlas-log {
+    padding: 0;
+    width: 44px;
+  }
+}
+@media (max-height: 745px) and (min-width: 761px) {
+  .atlas-hub:has(.region-card) .atlas-pick {
+    height: clamp(54px, 8.8vh, 68px);
+  }
+}
+@media (max-width: 760px) {
+  .atlas-head .atlas-log {
+    width: 36px;
+    padding: 0;
+  }
+  .atlas-hub:has(.region-card) .atlas-pick {
+    height: clamp(58px, calc(20.5dvh - 84px), 96px);
+  }
+  .atlas-hub .atlas-pick span {
+    max-width: calc(100% - 19px);
+  }
+  .atlas-hub .walk-title {
+    max-width: none;
+  }
+  .atlas-hub .walk-title .long-name {
+    font-size: clamp(28px, 8vw, 37px);
+  }
+  .walk-title em {
+    display: none;
+  }
+  .in-yuxi .atlas-shade {
+    background: linear-gradient(#04182683, transparent 24%, #0a1d306e 38%, #0b1b2b 65%);
+  }
+  .atlas-hub .walk-title .atlas-caption {
+    display: flex;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #fffef7;
+  }
+  .walk-features {
+    margin-top: 13px;
+    gap: 7px;
+    max-width: 386px;
+  }
+  .walk-features button {
+    height: 53px;
+    min-width: 0;
+  }
+  .walk-features span {
+    font-size: 11px;
+    padding-bottom: 6px;
+  }
+  .walk-title .atlas-actions {
+    margin-top: 16px;
+  }
+  .walk-title .atlas-actions button {
+    padding-inline: 17px;
+    gap: 6px;
+  }
+  .walk-title .atlas-actions .add-walk {
+    height: 41px;
+    width: 41px;
+  }
+  .atlas-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .atlas-hub .atlas-cards {
+    scroll-padding-bottom: 8px;
+  }
+  .atlas-hub .atlas-pick small {
+    font-size: 10px;
+  }
+  .atlas-list:has(.region-card) .atlas-list-head h2:after {
+    content: ' · ' attr(data-count);
+    margin-left: 4px;
+    font: 12px var(--mono);
+    color: var(--muted);
+  }
+  .atlas-hub:has(.region-card) .atlas-pick {
+    height: clamp(51px, calc(13.67dvh - 53px), 87px);
+  }
+  .atlas-cards:has(.region-card):has(.atlas-place:nth-child(5):last-child) {
+    flex: 1;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+  .atlas-hub .atlas-cards:has(.region-card):has(.atlas-place:nth-child(5):last-child) .atlas-pick {
+    height: 100%;
+    min-height: 0;
+  }
+  .atlas-hub:has(.region-card) .atlas-place:last-child:nth-child(5) {
+    grid-column: 1/-1;
+  }
+  .atlas-hub:has(.region-card) .atlas-pick span {
+    bottom: 5px;
+  }
+  .atlas-hub:has(.region-card) .atlas-heart {
+    width: 25px;
+    height: 25px;
+    top: 4px;
+    right: 5px;
+  }
+  .atlas-hub:has(.region-card) .atlas-heart svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+@media (max-width: 760px) and (max-height: 710px) {
+  .walk-features {
+    margin-top: 8px;
+  }
+  .walk-features button {
+    height: 42px;
+  }
+  .walk-title .atlas-actions {
+    margin-top: 11px;
+  }
+  .atlas-hub:has(.region-card) .atlas-pick {
+    height: clamp(45px, calc(14dvh - 41px), 65px);
+  }
+  .atlas-hub .walk-title .atlas-caption {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .atlas-head .glass {
+    padding: 0 9px;
+  }
+  .atlas-head .atlas-log,
+  .atlas-head .atlas-offline {
+    padding: 0;
+    width: 32px;
+    height: 32px;
+  }
+  .atlas-head > div {
+    gap: 5px;
+  }
+  .atlas-word strong {
+    display: none;
+  }
+  .atlas-word {
+    gap: 4px;
+  }
+  .walk-title .atlas-actions button {
+    padding-inline: 11px;
+    gap: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 525px) {
+  .walk-title em {
+    display: none;
+  }
+  .walk-features {
+    display: flex;
+    width: min(100%, 315px);
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .walk-features button {
+    min-width: 0;
+    height: 44px;
+  }
+  .walk-features span {
+    font-size: 11px;
+    padding-bottom: 5px;
+  }
+  .atlas-hub:has(.region-card) .atlas-pick {
+    height: 50px;
+  }
+  .atlas-hub .atlas-cards:has(.region-card):has(.atlas-place:nth-child(5):last-child) {
+    grid-template-rows: none;
+    grid-auto-rows: 54px;
+  }
+  .atlas-hub .atlas-cards:has(.region-card):has(.atlas-place:nth-child(5):last-child) .atlas-pick {
+    height: 50px;
+  }
+  .atlas-hub:has(.region-card) .atlas-pick span {
+    max-width: calc(100% - 60px);
+  }
+  .atlas-head .atlas-log {
+    height: 34px;
+    width: 34px;
+    padding: 0;
+  }
+  .atlas-head .atlas-log span {
+    display: none;
+  }
+  .atlas-hub .walk-title {
+    max-width: none;
+  }
+  .walk-title .atlas-actions button {
+    padding-inline: 10px;
+  }
+  .walk-title .atlas-actions .add-walk {
+    width: 35px;
+    height: 35px;
+  }
+  .atlas-hub .walk-title .long-name {
+    font-size: 29px;
+  }
+  .atlas-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 旅行手记与混合行程 */
+.collection-modal:has(.log-tabs) {
+  width: min(570px, 100vw - 30px);
+}
+.collection-modal:has(.log-detail) {
+  width: min(820px, 100vw - 30px);
+}
+.log-stamps {
+  height: min(51dvh, 485px);
+}
+.log-stamp {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid var(--rule);
+  padding: 13px 0;
+  flex-wrap: wrap;
+}
+.log-stamp .visit-body {
+  flex: 1;
+}
+.log-stamp .icon-button {
+  height: 34px;
+  width: 34px;
+}
+.log-stamp .icon-button[aria-expanded='true'] {
+  rotate: 180deg;
+}
+.log-tabs button {
+  gap: 7px;
+}
+.log-points {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  padding: 6px 0;
+}
+.log-points button {
+  padding: 6px 10px;
+  background: #ffffff13;
+  border-radius: 19px;
+  color: #ffdfa4;
+  font-size: 12px;
+}
+.log-stamps .empty {
+  min-height: 255px;
+}
+.log-footer.sheet-footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.log-footer .secondary {
+  flex: 0 0 auto;
+}
+.log-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 17px;
+}
+.log-actions button {
+  white-space: nowrap;
+}
+.log-detail h3 {
+  margin-top: 15px;
+}
+.log-detail img {
+  margin-top: 11px;
+  border-radius: 13px;
+  max-height: 38dvh;
+}
+.log-detail .fine {
+  margin-top: 7px;
+}
+.visit-editor select {
+  background: #0002;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.walk-cache .pack-toggle {
+  padding-left: 32px;
+}
+@media (max-width: 490px) {
+  .walk-cache .pack-toggle {
+    padding-left: 28px;
+  }
+  .log-tabs button {
+    font-size: 13px;
+  }
+  .log-actions {
+    gap: 6px;
+  }
+  .log-actions .secondary,
+  .log-actions .primary {
+    font-size: 12px;
+    padding-inline: 12px;
+  }
+  .log-stamp .visit-body {
+    gap: 8px;
+  }
+  .log-stamp .visit-body img {
+    width: 64px;
+    height: 52px;
+  }
+  .log-stamp {
+    gap: 3px;
+  }
+  .log-stamp .atlas-heart {
+    position: static;
+  }
+  .log-stamp .visit-body small {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .walk-region .walk-hero img,
+  .in-yuxi .atlas-cover img {
+    view-transition-name: vista-scene;
+  }
+  ::view-transition-group(vista-scene) {
+    animation-duration: 0.55s;
+    animation-timing-function: cubic-bezier(0.23, 0.64, 0.35, 1);
+  }
+}

@@ -1,22 +1,28 @@
 {
   "name": "alpine-vista",
   "version": "0.2.0",
-  "description": "远境 · 私人旅行与摄影模拟器",
+  "description": "远境 Vista · 虚拟旅行",
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "node scripts/region.mjs",
     "dev": "vite --host 127.0.0.1 --port 4735 --strictPort",
-    "check": "tsc --noEmit",
+    "check": "npm run region && tsc --noEmit && npm run check -w roam-yuxi",
+    "region": "node scripts/region.mjs",
     "assets": "node scripts/world/manifest.mjs && node scripts/licenses.mjs",
-    "build": "npm run assets && npm run check && vite build && node scripts/portable.mjs",
-    "predev": "npm run assets && node scripts/portable.mjs --dev",
+    "build": "npm run assets && npm run check && vite build && npm run city && node scripts/portable.mjs",
+    "predev": "npm run assets && npm run region && node scripts/portable.mjs --dev",
     "preview": "vite preview --bypass-lock --host 127.0.0.1 --port 4736 --strictPort",
-    "pretest": "node scripts/world/manifest.mjs",
+    "pretest": "npm run region && node scripts/world/manifest.mjs",
     "test": "node --experimental-strip-types --test qa/*.test.mjs",
     "test:browser": "playwright test",
+    "smoke": "node qa/release.mjs",
     "verify": "npm test && npm run build && npm run test:browser",
     "example": "node scripts/world/example.mjs",
-    "format": "prettier --write src qa scripts/*.mjs scripts/world/*.mjs scripts/world/worker.js *.ts index.html"
+    "format": "prettier --write src shared qa scripts/*.mjs scripts/world/*.mjs scripts/world/worker.js *.ts index.html",
+    "city": "npm run build:integrated -w roam-yuxi",
+    "dev:yuxi": "npm run dev -w roam-yuxi",
+    "offline:yuxi": "npm run offline -w roam-yuxi"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -28,7 +34,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "suncalc": "1.9",
-    "three": "^0.180.0"
+    "three": "0.182.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.0",
@@ -36,11 +42,14 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/suncalc": "^1.9.2",
-    "@types/three": "^0.180.0",
+    "@types/three": "0.182.0",
     "@vitejs/plugin-react": "^6.3.1",
     "prettier": "^3.8.3",
     "sharp": "^0.35.6",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
-  }
+  },
+  "workspaces": [
+    "apps/yuxi"
+  ]
 }

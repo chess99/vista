@@ -3,6 +3,7 @@ const prefix = 'alpine-vista-shell:'
 const release = prefix + __REVISION__
 const appFiles = __FILES__
 const packs = __PACKS__
+const cityCache = 'alpine-vista-area:yuxi:' + __WALK__
 const resolveURL = (p) => new URL(p, self.registration.scope).href
 const sources = new Map()
 for (const [id, pack] of Object.entries(packs)) {
@@ -34,7 +35,16 @@ self.addEventListener('fetch', (event) => {
   const u = new URL(request.url)
   u.search = ''
   const url = u.href === self.registration.scope ? resolveURL('index.html') : u.href
-  const cacheName = shell.has(url) ? release : sources.get(url)
+  const path = url.slice(self.registration.scope.length)
+  if (path === 'yuxi' && request.mode === 'navigate') {
+    const target = new URL(request.url)
+    target.pathname += '/'
+    event.respondWith(Response.redirect(target.href, 308))
+    return
+  }
+  const city =
+    path.startsWith('yuxi/') || path.startsWith('regions/yuxi/') || path === 'regions/yuxi-pack.json'
+  const cacheName = city ? cityCache : shell.has(url) ? release : sources.get(url)
   if (!cacheName) return
   event.respondWith(
     (async () => {

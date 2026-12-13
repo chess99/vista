@@ -1,0 +1,332 @@
+@media (max-width: 630px) {
+  .vistaExtra :is(a, button) {
+    min-height: 33px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .vistaExtra {
+    margin-top: 9px;
+    gap: 6px;
+  }
+}
+@media (max-height: 660px) {
+  .stillAtlas .caption p {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-vista] #curtain:not(.gone),
+  [data-vista] #world:has(#curtain.gone) #landscape,
+  [data-vista] #stillPhoto {
+    view-transition-name: vista-scene;
+  }
+  ::view-transition-group(vista-scene) {
+    animation-duration: 0.55s;
+    animation-timing-function: cubic-bezier(0.23, 0.64, 0.35, 1);
+  }
+}
+/* 玉溪单独打开时保留原题字。联站版在题字前放置地图集入口。 */
+[data-vista] #curtain {
+  background: #0c2434;
+  gap: 14px;
+  text-shadow: 0 2px 14px #10293695;
+}
+[data-vista] #curtain:before {
+  filter: none;
+  opacity: 1;
+  inset: 0;
+  background:
+    linear-gradient(#06182b66, #051420ad),
+    var(--backdrop) center / cover;
+}
+[data-vista] #curtain > img {
+  display: none;
+}
+[data-vista] #curtain strong {
+  font-size: clamp(2.4rem, 5vw, 4.6rem);
+}
+[data-vista] #curtain progress {
+  width: min(44vw, 220px);
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+[data-vista] #hud {
+  --warm: #ffda9c;
+  --glass: #0e202caf;
+  --line: 1px solid #ffffff3b;
+}
+.sharedBrand a,
+.vistaJourney,
+.vistaRecords,
+.vistaBook,
+.vistaExtra a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 8px;
+}
+.sharedBrand {
+  gap: 22px;
+}
+.vistaHome {
+  min-height: 40px;
+}
+.vistaHome strong {
+  letter-spacing: 0.065em;
+  font-size: 21px;
+}
+.vistaHome b {
+  letter-spacing: 0.17em;
+  font-size: 12px;
+}
+.vistaHome span {
+  padding-left: 19px;
+  margin-left: 10px;
+  font-size: 1.8rem;
+  border-left: 1px solid #ffffff66;
+}
+.sharedBrand .lift,
+.vistaExtra a,
+.vistaExtra button {
+  gap: 7px;
+  min-height: 39px;
+  font-size: 13px;
+  padding: 0 15px;
+  color: white;
+  background: #0c213279;
+  border: 1px solid #ffffff47;
+  border-radius: 28px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 12px #0920310d;
+}
+.lift b {
+  font-weight: 500;
+}
+.sharedBrand .lift:hover,
+.vistaExtra :is(a, button):hover {
+  background: #0e2439bd;
+}
+.sharedBrand a:hover {
+  color: #ffe6b5;
+}
+.still-light {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 36px;
+  border: 1px solid #ffffff4a;
+  background: #1128389c;
+  backdrop-filter: blur(12px);
+}
+.still-light button {
+  width: 35px;
+  height: 35px;
+  border-radius: 99px;
+}
+.still-light button[aria-pressed='true'] {
+  background: #ffe1a5;
+  color: #152732;
+}
+@media (max-width: 1110px) {
+  .still .vistaHome strong,
+  .still .vistaHome b,
+  .still .lift b,
+  .still .vistaHome em {
+    display: none;
+  }
+  .still .vistaHome span {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .still .lift {
+    min-width: 35px;
+    padding: 0;
+    justify-content: center;
+  }
+  .still .sharedBrand .lift svg {
+    display: block;
+    width: 18px;
+  }
+  .still .sharedBrand {
+    gap: 7px;
+  }
+}
+@media (max-width: 360px), (max-height: 420px) and (orientation: landscape) {
+  .still-light button {
+    width: 30px;
+    height: 30px;
+  }
+  .still header {
+    padding: 13px;
+  }
+  .still .sharedBrand .vistaHome > svg {
+    display: none;
+  }
+  .still .sharedBrand .vistaHome > span {
+    font-size: 1.1rem;
+  }
+}
+.vistaExtra {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 15px;
+}
+.vistaExtra .lift {
+  display: none;
+}
+.vistaPanelLinks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.vistaPanelLinks :is(button, a),
+.book .vistaBook,
+.book .vistaRecords {
+  padding: 9px 14px;
+  border-radius: 22px;
+  background: #1849420e;
+  color: #194f48;
+  font-size: 13px;
+  font-weight: 550;
+}
+.vistaPanelLinks button:hover,
+.vistaPanelLinks a:hover,
+.book .vistaBook:hover,
+.book .vistaRecords:hover {
+  background: #18494221;
+}
+.book .sharedFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 22px 16px;
+  gap: 6px;
+}
+.sharedFoot small {
+  font-size: 12px;
+}
+[data-vista] .brand.sharedBrand span {
+  font-size: 1.8rem;
+}
+@media (max-width: 1050px) {
+  .vistaHome b {
+    display: none;
+  }
+  .sharedBrand {
+    gap: 13px;
+  }
+  .vistaHome span {
+    padding-left: 12px;
+    margin-left: 4px;
+  }
+  [data-vista] .brand.sharedBrand span {
+    font-size: 1.57rem;
+  }
+}
+@media (max-width: 850px) {
+  .sharedBrand .lift {
+    min-width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .lift b,
+  .vistaHome strong {
+    display: none;
+  }
+  .sharedBrand .lift svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+  .vistaHome span {
+    border: 0;
+    padding-left: 0;
+    margin-left: 0;
+  }
+  .vistaHome > svg {
+    width: 38px;
+  }
+}
+@media (max-width: 630px) {
+  [data-vista] .brand.sharedBrand span {
+    font-size: 1.29rem;
+  }
+  .sharedBrand {
+    gap: 9px;
+  }
+  .sharedBrand .vistaHome {
+    gap: 5px;
+  }
+  .sharedBrand .vistaHome > svg {
+    width: 31px;
+  }
+  .sharedBrand .lift {
+    height: 35px;
+    min-height: 35px;
+    min-width: 35px;
+  }
+  .vistaHome em,
+  .sharedFoot small {
+    display: none;
+  }
+  .book .sharedFoot {
+    padding: 9px 15px;
+  }
+  .sharedFoot :is(.vistaBook, .vistaRecords) {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 405px) {
+  .sharedBrand .vistaHome > svg {
+    display: block;
+    width: 27px;
+  }
+  .sharedBrand .vistaHome:before {
+    content: '‹';
+    color: #ffe2a8;
+    font: 23px/1 sans-serif;
+  }
+}
+@media (max-width: 374px) {
+  .sharedBrand .vistaHome > svg {
+    display: none;
+  }
+  .sharedBrand .vistaHome:before {
+    content: '‹';
+    color: #ffe2a8;
+    font: 26px/1 sans-serif;
+  }
+  [data-vista] .brand.sharedBrand span {
+    font-size: 1.22rem;
+  }
+}
+@media (max-width: 347px) {
+  [data-vista] #hud {
+    --edge: 10px;
+  }
+  .sharedBrand {
+    gap: 4px;
+  }
+  [data-vista] .brand.sharedBrand span {
+    font-size: 1.1rem;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .sharedBrand .vistaHome > svg {
+    width: 32px;
+  }
+  .sharedBrand .lift {
+    min-height: 34px;
+    height: 34px;
+  }
+}

@@ -11,12 +11,17 @@ import { destinations, restoreId } from './data/catalog.ts'
 import { ratios, type Frame, type Ratio } from './engine/framing.ts'
 import { formatTime } from './sun.ts'
 
+import { journeysKey } from '../shared/journeys.ts'
+import { allPhotos, isShot, savePhoto } from '../shared/album.ts'
+import type { Shot } from '../shared/records.ts'
+export { removePhoto } from '../shared/album.ts'
+
 export const localKeys = {
   trip: 'vista.trip.v1',
   legacyPlans: 'vista.plans.v1',
   plans: 'vista.plans.v2',
   library: 'vista.world.v2',
-  journeys: 'vista.journeys.v2',
+  journeys: journeysKey,
 }
 export type Plan = {
   id: string
@@ -107,53 +112,28 @@ export function getPlans(): Plan[] {
     return [{ ...item, trip: t }]
   })
 }
-let database: Promise<IDBDatabase> | undefined
-function db() {
-  database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('vista.album', 1)
-    req.onupgradeneeded = () => req.result.createObjectStore('photos', { keyPath: 'id' })
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-    req.onblocked = () => reject(new Error('blocked'))
-  })
-  return database
-}
-async function usePhotos<T>(
-  mode: IDBTransactionMode,
-  fn: (s: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
-  const connection = await db()
-  return new Promise((resolve, reject) => {
-    const tx = connection.transaction('photos', mode)
-    const r = fn(tx.objectStore('photos'))
-    tx.oncomplete = () => resolve(r.result)
-    tx.onabort = () => reject(tx.error)
-    tx.onerror = () => reject(tx.error)
+export type AlbumPhoto = Picture | Shot
+export async function readPhotos(): Promise<AlbumPhoto[]> {
+  return (await allPhotos()).flatMap<AlbumPhoto>((row) => {
+    if (isShot(row)) return [row]
+    const trip = migrateTrip(row.trip)
+    const ratio = row.ratio
+    if (!trip || !validFrame(row.frame) || typeof ratio !== 'string' || !Object.hasOwn(ratios, ratio))
+      return []
+    return [
+      {
+        id: row.id,
+        created: row.created,
+        image: row.image,
+        trip,
+        frame: row.frame,
+        ratio: ratio as Ratio,
+        exposure: typeof row.exposure === 'number' && Number.isFinite(row.exposure) ? row.exposure : 0,
+      },
+    ]
   })
 }
-// 部分 WebKit 环境不允许 IndexedDB 直接持久化 Blob。按字节存储，保留已有记录的读取能力。
-type StoredPicture = Omit<Picture, 'image'> & { image: ArrayBuffer | Blob }
-export async function readPhotos(): Promise<Picture[]> {
-  const photos = await usePhotos<StoredPicture[]>('readonly', (s) => s.getAll())
-  return photos
-    .flatMap((p) => {
-      const trip = migrateTrip(p?.trip)
-      if (!trip || !validFrame(p.frame) || !p.image || !Object.hasOwn(ratios, p.ratio)) return []
-      return [
-        {
-          ...p,
-          trip,
-          image: p.image instanceof Blob ? p.image : new Blob([p.image], { type: 'image/jpeg' }),
-        },
-      ]
-    })
-    .sort((a, b) => b.created - a.created)
-}
-export async function addPhoto(photo: Picture) {
-  const bytes = await photo.image.arrayBuffer()
-  return usePhotos('readwrite', (s) => s.put({ ...photo, image: bytes }))
-}
-export const removePhoto = (id: string) => usePhotos('readwrite', (s) => s.delete(id))
+export const addPhoto = (photo: Picture) => savePhoto(photo)
 
 export function photoLicense(spot: Trip['spot']) {
   const meta = sceneInfo[spot]

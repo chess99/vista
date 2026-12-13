@@ -20,6 +20,7 @@ import './responsive.css'
 import './atlas.css'
 import './experiences.css'
 import './library.css'
+import './walks.css'
 
 const Terrain = lazy(() => import('./components/Terrain'))
 function App({ entry }: { entry: Snapshot }) {

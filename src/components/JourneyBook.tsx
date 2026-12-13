@@ -23,6 +23,7 @@ import { seasonOf, formatTime } from '../sun'
 import { asset } from '../assets'
 import { download, validDate } from '../storage'
 import { newJourney, linkKey, itineraryConflict, type Visit, type JourneyPlan } from '../personal'
+import { onlineEdition, siteOf, periods, walkUrl, walkStill, type Walk } from '../walks'
 import { CollectionModal } from './CollectionModal'
 
 export function JourneyBook() {
@@ -47,7 +48,7 @@ export function JourneyBook() {
     save({ stops })
   }
   function edit(id: string, patch: Partial<Visit>) {
-    save({ stops: j.stops.map((s) => (s.id === id ? { ...s, ...patch } : s)) })
+    save({ stops: j.stops.map((s) => (s.id === id ? Object.assign({}, s, patch) : s)) })
   }
   function remove(id: string) {
     const transfers = Object.fromEntries(
@@ -83,7 +84,9 @@ export function JourneyBook() {
     print(true)
     fail('')
     try {
-      if (j.stops.some((v) => !w.available.includes(v.trip.destination)))
+      if (
+        j.stops.some((v) => ('walk' in v ? !onlineEdition() : !w.available.includes(v.trip.destination)))
+      )
         throw Error('所选离线包缺少部分目的地，请在完整版中导出。')
       const html = await journeySheet(j)
       download(
@@ -193,9 +196,14 @@ export function JourneyBook() {
           </div>
         )}
         {j.stops.map((v, i) => {
-          const t = atVisit(v),
-            area = destinations[t.destination],
-            prev = j.stops[i - 1]
+          const t = 'trip' in v ? atVisit(v) : null
+          const walk = 'walk' in v ? v.walk : null
+          const site = walk ? siteOf(walk) : null
+          const title = site ? site.name : destinations[t!.destination].title
+          const prev = j.stops[i - 1]
+          const same =
+            prev &&
+            ('walk' in prev ? prev.walk.site === walk?.site : prev.trip.destination === t?.destination)
           const k = prev ? linkKey(prev, v) : ''
           const expanded = open === v.id
           return (
@@ -207,9 +215,7 @@ export function JourneyBook() {
                     aria-label={'第' + i + '段交通'}
                     maxLength={100}
                     value={j.transfers[k] ?? ''}
-                    placeholder={
-                      prev.trip.destination === t.destination ? '站内转场待安排' : '站间交通待安排'
-                    }
+                    placeholder={same ? '站内转场待安排' : '站间交通待安排'}
                     onChange={(e) => save({ transfers: { ...j.transfers, [k]: e.target.value } })}
                   />
                   <NotebookPen size={12} />
@@ -219,24 +225,43 @@ export function JourneyBook() {
                 <div className="visit-num">{String(i + 1).padStart(2, '0')}</div>
                 <button
                   className="visit-body"
-                  onClick={() => void w.enter({ ...v, trip: t })}
-                  aria-label={'前往第' + (i + 1) + '站' + area.title}
+                  onClick={() => {
+                    if ('walk' in v) location.assign(walkUrl(v.walk))
+                    else if (t) void w.enter({ ...v, trip: t })
+                  }}
+                  aria-label={'前往第' + (i + 1) + '站' + title}
                 >
-                  <img
-                    src={
-                      w.available.includes(area.id)
-                        ? sceneFile(t.spot, seasonOf(t.date), true)
-                        : asset(coverPath(area.id, '-sm'))
-                    }
-                    alt=""
-                  />
-                  <span>
-                    <b>{area.title}</b>
-                    <small>
-                      {sceneInfo[t.spot].name} · {weatherLabels[t.weather]}
-                    </small>
-                    <small>{trailInfo[t.trail].name}</small>
-                  </span>
+                  {walk && site && (
+                    <>
+                      <img src={walkStill(walk)} alt="" />
+                      <span>
+                        <b>{site.name}</b>
+                        <small>
+                          {site.spots[walk.index].title} · {periods[walk.light]}
+                        </small>
+                        <small>玉溪 · {site.district}</small>
+                      </span>
+                    </>
+                  )}
+                  {t && (
+                    <>
+                      <img
+                        src={
+                          w.available.includes(t.destination)
+                            ? sceneFile(t.spot, seasonOf(t.date), true)
+                            : asset(coverPath(t.destination, '-sm'))
+                        }
+                        alt=""
+                      />
+                      <span>
+                        <b>{title}</b>
+                        <small>
+                          {sceneInfo[t.spot].name} · {weatherLabels[t.weather]}
+                        </small>
+                        <small>{trailInfo[t.trail].name}</small>
+                      </span>
+                    </>
+                  )}
                 </button>
                 <div className="visit-order">
                   <button
@@ -270,7 +295,7 @@ export function JourneyBook() {
                       }}
                     />
                   </label>
-                  <span>{formatTime(t.minute)}</span>
+                  <span>{t ? formatTime(t.minute) : periods[walk!.light]}</span>
                   <button className="text-link" onClick={() => expand(expanded ? null : v.id)}>
                     {expanded ? '收起' : '编辑'}
                   </button>
@@ -293,19 +318,65 @@ export function JourneyBook() {
                 {itineraryConflict(j.stops, i) && <div className="conflict">到访日期早于前一站</div>}
                 {expanded && (
                   <div className="visit-editor">
-                    <div>
-                      <span>{area.timeZone === 'Asia/Shanghai' ? '北京时间' : '瑞士时间'}</span>
-                      <input
-                        type="time"
-                        aria-label="到访时间"
-                        value={formatTime(t.minute)}
-                        onChange={(e) => {
-                          const [h, m] = e.target.value.split(':').map(Number)
-                          if (Number.isFinite(h + m))
-                            edit(v.id, { trip: { ...v.trip, minute: h * 60 + m } })
-                        }}
-                      />
-                    </div>
+                    {walk && site && (
+                      <>
+                        <div>
+                          <span>沿途风景</span>
+                          <select
+                            aria-label="玉溪景点"
+                            value={walk.index}
+                            onChange={(e) =>
+                              edit(v.id, { walk: { ...walk, index: Number(e.target.value) } })
+                            }
+                          >
+                            {site.spots.map((s, n) => (
+                              <option value={n} key={n}>
+                                {s.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <span>漫游时光</span>
+                          <select
+                            aria-label="漫游时光"
+                            value={walk.light}
+                            onChange={(e) =>
+                              edit(v.id, { walk: { ...walk, light: e.target.value as Walk['light'] } })
+                            }
+                          >
+                            {Object.entries(periods).map(([k, name]) => (
+                              <option value={k} key={k}>
+                                {name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <button className="text-link" onClick={() => w.map(walk)}>
+                          <MapPin size={14} />
+                          查看区域地形
+                        </button>
+                      </>
+                    )}
+                    {t && 'trip' in v && (
+                      <div>
+                        <span>
+                          {destinations[t.destination].timeZone === 'Asia/Shanghai'
+                            ? '北京时间'
+                            : '瑞士时间'}
+                        </span>
+                        <input
+                          type="time"
+                          aria-label="到访时间"
+                          value={formatTime(t.minute)}
+                          onChange={(e) => {
+                            const [h, m] = e.target.value.split(':').map(Number)
+                            if (Number.isFinite(h + m))
+                              edit(v.id, { trip: { ...v.trip, minute: h * 60 + m } })
+                          }}
+                        />
+                      </div>
+                    )}
                     <textarea
                       rows={2}
                       placeholder="添加本站备注"
@@ -314,12 +385,12 @@ export function JourneyBook() {
                       maxLength={200}
                       onChange={(e) => edit(v.id, { note: e.target.value })}
                     />
-                    {!v.day && (
+                    {t && !v.day && (
                       <button className="text-link" onClick={() => edit(v.id, { day: t.date })}>
                         采用预演日期 {t.date}
                       </button>
                     )}
-                    {w.current?.trip.destination === t.destination && (
+                    {t && w.current?.trip.destination === t.destination && (
                       <button
                         className="text-link"
                         onClick={() => {
@@ -346,6 +417,12 @@ export function JourneyBook() {
         {error && <div className="warning">{error}</div>}
       </div>
       <div className="sheet-footer travel-actions">
+        {w.walk && (
+          <button className="secondary" onClick={() => w.add({ walk: w.walk! })}>
+            <MapPin size={15} />
+            加入当前站
+          </button>
+        )}
         {w.current && (
           <button
             className="secondary"

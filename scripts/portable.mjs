@@ -1,4 +1,5 @@
 import { build } from 'vite'
+import { makeWalkPack } from './world/walk-pack.mjs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -58,7 +59,7 @@ if (!dev) {
       '</script>'
     )
   }
-  const common = await Promise.all(covers.map(media))
+  const common = await Promise.all(covers.filter((c) => !c.startsWith('covers/yuxi')).map(media))
   const blocks = {}
   for (const id of all) blocks[id] = await Promise.all(inventory[id].files.map((f) => media(f.path)))
   await mkdir('release', { recursive: true })
@@ -80,10 +81,13 @@ if (!dev) {
   const entries = ['index.html', 'mark.svg', 'NOTICE.txt', core, ...covers, ...assets]
   const hash = createHash('sha256')
   for (const file of entries) hash.update(await readFile(join('dist', file)))
+  const walk = await makeWalkPack()
+  hash.update(walk.revision)
   const sw = (await readFile('scripts/world/worker.js', 'utf8'))
     .replace('__REVISION__', JSON.stringify(hash.digest('hex').slice(0, 14)))
     .replace('__FILES__', JSON.stringify(entries))
     .replace('__PACKS__', JSON.stringify(inventory))
+    .replace('__WALK__', JSON.stringify(walk.revision))
   await writeFile('dist/offline-sw.js', sw)
   await mkdir('dist/docs/atlas', { recursive: true })
   await writeFile(

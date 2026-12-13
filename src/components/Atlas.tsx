@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Bookmark,
+  BookOpen,
+  Footprints,
+  Layers,
   Check,
   ChevronDown,
   CloudDownload,
@@ -18,72 +21,131 @@ import {
   Sunrise,
   X,
 } from 'lucide-react'
-import { destinations, coverPath, type AreaId } from '../data/catalog'
+import { destinations, coverPath, restoreId, type AreaId } from '../data/catalog'
 import { sceneInfo, trailInfo } from '../data/place'
 import { asset } from '../assets'
 import { firstScene } from '../personal'
 import { useWorld, type Access } from '../world'
 import { formatTime } from '../sun'
 
-const words = (text: string) =>
-  text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[\s·-]+/g, '')
+import {
+  latestWalk,
+  normalize,
+  onlineEdition,
+  periods,
+  regionName,
+  searchWalks,
+  siteOf,
+  sites,
+  validWalk,
+  walkAt,
+  walkCover,
+  walkStill,
+  walkUrl,
+  type Walk,
+} from '../walks'
+import { recents } from '../../shared/records'
+type Choice = AreaId | 'yuxi' | Walk
+const feature = [walkAt('fuxian'), walkAt('qinghua', 5), walkAt('ailao', 1), walkAt('nanuo')]
+const keyOf = (c: Choice) => (typeof c === 'string' ? c : c.site + '-' + c.index)
+
+function mountainMatch(id: AreaId, q: string) {
+  const d = destinations[id]
+  return [
+    d.title,
+    d.local,
+    d.region,
+    d.collection,
+    d.theme,
+    ...d.aliases,
+    ...d.spots.map((s) => sceneInfo[s].name),
+    ...d.trails.map((t) => trailInfo[t].name),
+  ].some((field) => normalize(field).includes(q))
+}
+function describe(c: Choice) {
+  if (c === 'yuxi')
+    return {
+      name: regionName,
+      sub: '三维步行 · ' + sites.length + ' 站',
+      thumb: './covers/yuxi-sm.webp',
+      label: regionName,
+    }
+  if (typeof c === 'string') {
+    const d = destinations[c]
+    return { name: d.title, sub: d.region, thumb: asset(coverPath(c, '-sm')), label: d.title }
+  }
+  const d = siteOf(c)
+  return {
+    name: d.name,
+    sub: '玉溪 · ' + d.spots[c.index].title,
+    thumb: walkStill(c),
+    label: d.name + ' · ' + d.spots[c.index].title,
+  }
+}
 export function Atlas() {
-  const w = useWorld()
+  const w = useWorld(),
+    online = onlineEdition()
   const [query, search] = useState('')
   const [filter, selectFilter] = useState(0)
-  const [when, setWhen] = useState<Access>('remember')
-  const [selected, choose] = useState<AreaId>(w.current?.trip.destination ?? w.available[0])
-  const [credit, showCredit] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  const place = destinations[selected]
-  const memory = w.library.memory[selected]
-  const draft = memory ?? firstScene(selected)
-  const source = sceneInfo[place.initial.spot]
-  const list = (filter === 0 ? w.available : filter === 1 ? w.library.hearts : w.library.recent).filter(
-    (id) => w.available.includes(id),
+  const [selected, choose] = useState<Choice>(
+    () =>
+      w.walk ??
+      (online && validWalk(recents()[0]) ? 'yuxi' : (w.current?.trip.destination ?? w.available[0])),
   )
-  const matches = list.filter((id) => {
-    const d = destinations[id]
-    return words(
-      [
-        d.title,
-        d.local,
-        d.region,
-        d.collection,
-        d.theme,
-        ...d.aliases,
-        ...d.spots.map((s) => sceneInfo[s].name),
-        ...d.trails.map((t) => trailInfo[t].name),
-      ].join(' '),
-    ).includes(words(query))
-  })
-  const Icon =
-    selected === 'meili'
-      ? Sunrise
-      : place.activity === 'road'
-        ? Route
-        : place.activity === 'kora'
-          ? MountainSnow
-          : MapPin
-  function pick(id: AreaId) {
+  const [featureWalk, preview] = useState<Walk>(() => w.walk ?? latestWalk() ?? feature[0])
+  const [when, setWhen] = useState<Access>('remember')
+  const input = useRef<HTMLInputElement>(null)
+  const all: Choice[] = [...w.available]
+  if (online) all.splice(1, 0, 'yuxi')
+  const recent: Choice[] = []
+  if (online)
+    for (const item of recents()) {
+      const id = restoreId(item.region) ?? validWalk(item)
+      if (id) recent.push(id)
+    }
+  for (const id of w.library.recent)
+    if (!recent.includes(id) && w.available.includes(id)) recent.push(id)
+  const hearts: Choice[] = w.library.hearts.filter((id) => all.includes(id))
+  if (online)
+    for (const d of sites)
+      if (w.journal.favorites.has(d.id)) hearts.push(latestWalk(d.id) ?? walkAt(d.id))
+  const list = filter === 0 ? all : filter === 1 ? hearts : recent
+  const q = normalize(query)
+  const city = normalize('云南玉溪 Yuxi 漫游玉溪 三维步行 沉浸漫游').includes(q)
+  const results = online && q && !city ? searchWalks(q) : []
+  const matches: Choice[] = q
+    ? list.flatMap((id): Choice[] => {
+        if (id === 'yuxi') return city ? [id] : []
+        if (typeof id === 'string') return mountainMatch(id, q) ? [id] : []
+        return city ? [id] : results.filter((r) => r.site === id.site)
+      })
+    : list
+  if (filter === 0) matches.push(...results)
+  const active =
+    (filter || q) && matches.length && !matches.some((m) => keyOf(m) === keyOf(selected))
+      ? matches[0]
+      : selected
+  const mountain = typeof active === 'string' && active !== 'yuxi' ? active : null
+  const walk = typeof active === 'object' ? active : featureWalk
+  const frame = w.current?.trip
+  const count = w.journeys.list.find((j) => j.id === w.journeys.selected)?.stops.length ?? 0
+  function pick(id: Choice) {
     choose(id)
-    showCredit(false)
+    if (typeof id === 'object') preview(id)
     w.cancel()
   }
   function close() {
-    if (w.current || w.busy) w.close()
-    else void w.enter(draft)
+    if (w.current || w.walk || w.busy) w.close()
+    else if (mountain) void w.enter(w.library.memory[mountain] ?? firstScene(mountain))
+    else w.map(walk)
   }
   useEffect(() => {
     if (w.overlay) return
     const hot = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (query) search('')
-        else if (credit) showCredit(false)
-        else if (w.current || w.busy) close()
+        else if (w.current || w.walk || w.busy) close()
+        return
       }
       if (
         document.activeElement === input.current ||
@@ -103,30 +165,28 @@ export function Atlas() {
         !(e.target instanceof HTMLSelectElement)
       ) {
         e.preventDefault()
-        const n = matches.indexOf(selected)
+        const n = matches.findIndex((id) => keyOf(id) === keyOf(active))
         pick(matches[(n + (e.key === 'ArrowUp' ? -1 : 1) + matches.length) % matches.length])
+        requestAnimationFrame(() =>
+          document.querySelector('.atlas-place.selected')?.scrollIntoView({ block: 'nearest' }),
+        )
       }
     }
     window.addEventListener('keydown', hot)
     return () => window.removeEventListener('keydown', hot)
   })
-  const frame = w.current?.trip
-  const count = w.journeys.list.find((j) => j.id === w.journeys.selected)?.stops.length ?? 0
-  const link = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(source.file)
-  const sub = memory
-    ? '上次 · ' + sceneInfo[draft.trip.spot].name + '  ' + formatTime(draft.trip.minute)
-    : place.description
+  const hero = mountain ? asset(coverPath(mountain)) : walkCover(walk)
   return (
-    <div className="atlas-hub" inert={!!w.overlay}>
+    <div className={'atlas-hub' + (mountain ? '' : ' in-yuxi')} inert={!!w.overlay}>
       <div className="atlas-cover">
-        <img src={asset(coverPath(selected))} alt={place.title} key={selected} />
+        <img src={hero} alt={mountain ? destinations[mountain].title : siteOf(walk).name} key={hero} />
       </div>
       <div className="atlas-shade" />
       <header className="atlas-head">
         <button
           className="atlas-word"
           onClick={close}
-          aria-label={w.current ? '返回当前目的地' : '进入所选目的地'}
+          aria-label={w.current || w.walk ? '返回当前目的地' : '进入所选目的地'}
         >
           <svg viewBox="0 0 62 42" fill="none" aria-hidden="true">
             <circle cx="45.6" cy="9.4" r="5.35" fill="#FFD192" />
@@ -143,6 +203,12 @@ export function Atlas() {
           地图集
         </button>
         <div>
+          {onlineEdition() && (
+            <button className="glass atlas-log" onClick={() => w.show('visits')} aria-label="旅行手记">
+              <BookOpen size={17} />
+              <span>旅行手记</span>
+            </button>
+          )}
           <button
             className="glass atlas-offline"
             onClick={() => w.show('offline')}
@@ -157,10 +223,11 @@ export function Atlas() {
           </button>
         </div>
       </header>
+
       <aside className="atlas-list glass" aria-label="选择目的地">
         <div className="atlas-list-head">
-          <h2>目的地</h2>
-          {w.current && (
+          <h2 data-count={matches.length}>目的地</h2>
+          {(w.current || w.walk) && (
             <button aria-label="收起目的地" onClick={close}>
               <X size={19} />
             </button>
@@ -171,13 +238,17 @@ export function Atlas() {
           <input
             ref={input}
             aria-label="搜索目的地"
-            placeholder="搜索山峰、地区或机位"
+            placeholder="搜索地名、景点或机位"
             value={query}
             onChange={(e) => search(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && matches[0]) {
-                pick(matches[0])
-                input.current?.blur()
+                const target = matches[0]
+                if (typeof target === 'object') location.assign(walkUrl(target))
+                else {
+                  pick(target)
+                  input.current?.blur()
+                }
               }
             }}
           />
@@ -204,30 +275,42 @@ export function Atlas() {
         </div>
         <div className="atlas-cards" key={filter + '-' + query}>
           {matches.map((id) => {
-            const p = destinations[id],
-              liked = w.library.hearts.includes(id)
+            const { name, sub, thumb, label } = describe(id)
+            const liked =
+              typeof id === 'string' ? w.library.hearts.includes(id) : w.journal.favorites.has(id.site)
+            const on =
+              keyOf(active) === keyOf(id) ||
+              (id === 'yuxi' && typeof active === 'object' && !filter && !q)
             return (
-              <div key={id} className={'atlas-place' + (selected === id ? ' selected' : '')}>
+              <div
+                key={keyOf(id)}
+                className={
+                  'atlas-place' + (on ? ' selected' : '') + (id === 'yuxi' ? ' region-card' : '')
+                }
+              >
                 <button
                   className="atlas-pick"
-                  aria-pressed={id === selected}
-                  aria-label={'预览' + p.title}
+                  aria-pressed={on}
+                  aria-label={'预览' + label}
                   onClick={() => pick(id)}
                 >
-                  <img alt="" src={asset(coverPath(id, '-sm'))} />
+                  <img alt="" src={thumb} loading={typeof id === 'object' ? 'lazy' : 'eager'} />
                   <span>
                     <strong>
-                      {p.title}
+                      {name}
                       {frame?.destination === id && <i title="当前位置" />}
                     </strong>
-                    <small>{p.region}</small>
+                    <small>
+                      {id === 'yuxi' && <Footprints size={12} />}
+                      {sub}
+                    </small>
                   </span>
                 </button>
                 <button
                   className="atlas-heart"
-                  aria-label={'想去' + p.title}
+                  aria-label={'想去' + label}
                   aria-pressed={liked}
-                  onClick={() => w.favorite(id)}
+                  onClick={() => (typeof id === 'string' ? w.favorite(id) : w.likeSite(id.site))}
                 >
                   <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
                 </button>
@@ -252,6 +335,132 @@ export function Atlas() {
           )}
         </div>
       </aside>
+      {mountain ? (
+        <MountainPreview key={mountain} selected={mountain} when={when} setWhen={setWhen} />
+      ) : (
+        <WalkPreview
+          walk={walk}
+          region={active === 'yuxi'}
+          pick={(p) => {
+            preview(p)
+            choose('yuxi')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+function WalkPreview({ walk, region, pick }: { walk: Walk; region: boolean; pick: (v: Walk) => void }) {
+  const w = useWorld(),
+    site = siteOf(walk)
+  const [credit, showCredit] = useState(false)
+  const last = latestWalk(walk.site)
+  const resume = last && last.index === walk.index && last.light === walk.light
+  return (
+    <>
+      <section className="atlas-title walk-title">
+        <div className="atlas-place-meta">
+          <MapPin size={15} />
+          {region ? '云南 · 玉溪' : site.district + ' · ' + site.area}
+          <i />
+          <Footprints size={16} />
+          三维步行
+        </div>
+        <h1 className={!region && site.name.length > 5 ? 'long-name' : ''}>
+          {region ? regionName : site.name}
+        </h1>
+        {region && <em>Yuxi, Yunnan</em>}
+        <div className="atlas-caption">
+          {region && site.name + ' · '}
+          {site.spots[walk.index].title} · {periods[walk.light]}
+        </div>
+        {region && (
+          <div className="walk-features" aria-label="玉溪精选">
+            {feature.map((item) => (
+              <button
+                key={item.site}
+                aria-pressed={walk.site === item.site && walk.index === item.index}
+                onClick={() => pick(item)}
+              >
+                <img alt="" src={walkStill(item)} />
+                <span>{siteOf(item).name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="atlas-actions">
+          <button className="accent" onClick={() => location.assign(walkUrl(walk))}>
+            {resume ? '继续漫游' : '进入漫游'}
+            <ArrowUpRight size={17} />
+          </button>
+          <button className="glass region-small-map" onClick={() => w.map(walk)}>
+            <Layers size={16} />
+            区域地形
+          </button>
+          <button
+            className="glass add-walk"
+            aria-label={'加入旅程 · ' + site.name}
+            onClick={() => w.add({ walk })}
+          >
+            <Plus size={16} />
+            <span>加入旅程</span>
+          </button>
+        </div>
+      </section>
+      <button className="atlas-map glass" aria-label="打开玉溪区域地形图" onClick={() => w.map(walk)}>
+        <img src="./covers/yuxi-map.webp" alt="" />
+        <span>
+          <Map size={15} />
+          区域地形 · {sites.length} 站<ArrowUpRight size={16} />
+        </span>
+      </button>
+      <div className="atlas-credit">
+        {credit && (
+          <div className="glass">
+            <span>漫游玉溪 · 三维场景取景</span>
+            <span>地形 · Mapzen Terrain Tiles</span>
+            <span>卫星影像 · Copernicus Sentinel 2025</span>
+          </div>
+        )}
+        <button aria-expanded={credit} onClick={() => showCredit(!credit)}>
+          <Info size={13} />
+          艺术化重建
+        </button>
+      </div>
+    </>
+  )
+}
+function MountainPreview({
+  selected,
+  when,
+  setWhen,
+}: {
+  selected: AreaId
+  when: Access
+  setWhen: (v: Access) => void
+}) {
+  const w = useWorld()
+  const place = destinations[selected],
+    memory = w.library.memory[selected],
+    draft = memory ?? firstScene(selected)
+  const [credit, showCredit] = useState(false)
+  const source = sceneInfo[place.initial.spot]
+  const frame = w.current?.trip
+  const Icon =
+    selected === 'meili'
+      ? Sunrise
+      : place.activity === 'road'
+        ? Route
+        : place.activity === 'kora'
+          ? MountainSnow
+          : MapPin
+
+  const link = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(source.file)
+  const sub = memory
+    ? '上次 · ' + sceneInfo[draft.trip.spot].name + '  ' + formatTime(draft.trip.minute)
+    : place.description
+  return (
+    <>
       <section className="atlas-title" key={selected}>
         <div className="atlas-place-meta">
           <MapPin size={15} />
@@ -323,6 +532,6 @@ export function Atlas() {
           {!source.file && <Check size={11} />}
         </button>
       </div>
-    </div>
+    </>
   )
 }

@@ -10,3 +10,4 @@ playwright-report/
 *.local
 __pycache__/
 *.pyc
+shared/generated/

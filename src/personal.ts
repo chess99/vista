@@ -3,6 +3,15 @@ import { home, ratios, type Frame, type Ratio } from './engine/framing.ts'
 import { localKeys, read, writeLocal, migrateTrip, validFrame, validDate } from './storage.ts'
 import { sceneInfo, type TrailId, type Trip } from './data/place.ts'
 
+import {
+  appendStop,
+  createJourney,
+  type Collection,
+  type Plan as Journey,
+  type VisitDetails,
+} from '../shared/journeys.ts'
+import { validWalk, type Walk } from './walks.ts'
+
 export type Mode = 'scenic' | 'camera' | 'terrain'
 export interface Snapshot {
   trip: Trip
@@ -14,25 +23,18 @@ export interface Snapshot {
 export interface Library {
   active: AreaId | null
   memory: Partial<Record<AreaId, Snapshot>>
-  hearts: AreaId[]
+  hearts: (AreaId | 'yuxi')[]
   recent: AreaId[]
 }
-export type Visit = Snapshot & { id: string; day: string; note: string }
-export type JourneyPlan = { id: string; name: string; stops: Visit[]; transfers: Record<string, string> }
-export interface Journeys {
-  list: JourneyPlan[]
-  selected: string
-}
+export type TravelView = Snapshot | { walk: Walk }
+export type Visit = TravelView & VisitDetails
+export type JourneyPlan = Journey<TravelView>
+export type Journeys = Collection<TravelView>
 export function snapshot(trip: Trip, settings: Partial<Omit<Snapshot, 'trip'>> = {}): Snapshot {
   return { trip, mode: 'scenic', frame: home(trip.spot), ratio: '自由', exposure: 0, ...settings }
 }
 export const firstScene = (id: AreaId) => snapshot(defaultTrip(id))
-export const newJourney = (name: string): JourneyPlan => ({
-  id: crypto.randomUUID(),
-  name,
-  stops: [],
-  transfers: {},
-})
+export const newJourney = createJourney<TravelView>
 export function validScene(raw: unknown): Snapshot | null {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as Snapshot
@@ -87,6 +89,7 @@ export function getLibrary(): Library {
     Array.isArray(raw) ? [...new Set(raw.filter((x) => restoreId(x)) as AreaId[])] : []
   if (state && typeof state === 'object') {
     result.hearts = ids(state.hearts)
+    if (Array.isArray(state.hearts) && state.hearts.includes('yuxi')) result.hearts.push('yuxi')
     result.recent = ids(state.recent)
     for (const id of areaIds) {
       const visit = validScene(state.memory?.[id])
@@ -144,7 +147,8 @@ export function getJourneys(): Journeys {
         ...j,
         transfers: j.transfers ?? {},
         stops: j.stops.flatMap((stop) => {
-          const view = validScene(stop)
+          const walk = validWalk(stop && typeof stop === 'object' && 'walk' in stop ? stop.walk : null)
+          const view: TravelView | null = walk ? { walk } : validScene(stop)
           return view && typeof stop.id === 'string'
             ? [
                 {
@@ -180,14 +184,7 @@ export function getJourneys(): Journeys {
 export function linkKey(first: Visit, next: Visit) {
   return first.id + '--' + next.id
 }
-export function insertStop(collection: Journeys, view: Snapshot) {
-  const current = collection.list.find((item) => item.id === collection.selected)!
-  const stop: Visit = { ...view, id: crypto.randomUUID(), day: '', note: '' }
-  return {
-    ...collection,
-    list: collection.list.map((j) => (j === current ? { ...j, stops: [...j.stops, stop] } : j)),
-  }
-}
+export const insertStop = appendStop<TravelView>
 export function saveLibrary(next: Library) {
   return writeLocal(localKeys.library, next)
 }

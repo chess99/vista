@@ -30,6 +30,7 @@ import { departure } from './schedule'
 import { gpx, itinerary } from './export'
 import { xml } from './storage'
 import { linkKey, itineraryConflict, type Visit, type JourneyPlan } from './personal'
+import { siteOf, periods, walkStill, walkUrl, type Walk } from './walks'
 import css from './tripSheet.css?raw'
 
 async function inline(url: string) {
@@ -108,7 +109,7 @@ function documentPage(name: string, nav: string, body: string) {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${xml(name)}</title><style>${css}</style></head>
  <body><nav>${nav}<button onclick="window.print()">打印 / 保存 PDF</button></nav>${body}</body></html>`
 }
-export function atVisit(v: Visit): Trip {
+export function atVisit(v: Extract<Visit, { trip: Trip }>): Trip {
   const trip = v.trip
   const date = v.day || trip.date
   return {
@@ -209,18 +210,76 @@ export async function tripSheet(t: Trip, name: string) {
       : '')
   return documentPage(name.trim() || filename, nav, await perStop(t, name.trim(), t.date))
 }
+async function walkPage(w: Walk, heading: string, label: string, note: string) {
+  const d = siteOf(w),
+    s = d.spots[w.index]
+  const hero = await inline(walkStill(w))
+  const url = new URL(walkUrl(w), 'https://vista.cearl.cc/').href
+  const info = [d.district, d.area, '约 ' + d.elevation + ' 米', periods[w.light]].join('　·　')
+  const list = d.spots
+    .map(
+      (item, i) =>
+        '<li>' +
+        (i === w.index ? '<b>' + xml(item.title) + ' · 选定景点</b>' : xml(item.title)) +
+        '</li>',
+    )
+    .join('')
+  return `<main class="day-sheet walk-page"><header><span>远境 VISTA　 /　云南玉溪</span>${xml(label)}</header>
+    <div class="hero"><img src="${hero}" alt=""><div><h1>${xml(heading)}</h1><p>${xml(info)}</p></div></div>
+    <h2>${xml(s.title)}</h2><p>${xml(s.note)}</p>
+    ${note ? '<p class="personal-note">' + xml(note) + '</p>' : ''}
+    <h2>沿途风景</h2><p>${xml(d.summary)}</p><ol>${list}</ol>
+    <p>${link(url, '在远境打开' + s.title)}</p>
+    <footer>三维漫游场景按游览尺度重建。时光为模拟光照，景点顺序和距离仅供浏览。出行前请核实交通、开放时间与现场步道。</footer>
+    </main>`
+}
 export async function journeySheet(j: JourneyPlan) {
   const pages = [],
     notes = [],
     cards = []
   for (const [i, v] of j.stops.entries()) {
-    const t = atVisit(v),
-      area = destinations[t.destination],
-      prev = j.stops[i - 1]
-    await loadRegion(t.destination)
+    const prev = j.stops[i - 1]
     const transfer = prev ? j.transfers[linkKey(prev, v)] || '交通待安排' : ''
     const n = String(i + 1).padStart(2, '0')
     const conflict = itineraryConflict(j.stops, i) ? ' · 早于前一站' : ''
+    if ('walk' in v) {
+      const d = siteOf(v.walk)
+      const heading = n + '　' + d.name
+      const label = v.day ? v.day + conflict : '日期待定'
+      const info = [
+        label,
+        '玉溪 · ' + d.district,
+        d.spots[v.walk.index].title,
+        periods[v.walk.light],
+      ].join('　·　')
+      pages.push(await walkPage(v.walk, heading, label, v.note))
+      notes.push(
+        [
+          transfer ? '交通 · ' + transfer : '',
+          heading,
+          info,
+          v.note,
+          d.summary,
+          '游览示意，出发前请核实实际路线和开放安排。',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      )
+      cards.push(
+        (transfer ? '<p class="transfer">↳ ' + xml(transfer) + '</p>' : '') +
+          '<article><strong>' +
+          xml(heading) +
+          '</strong><p>' +
+          xml(info) +
+          '</p>' +
+          (v.note ? '<p>' + xml(v.note) + '</p>' : '') +
+          '</article>',
+      )
+      continue
+    }
+    const t = atVisit(v),
+      area = destinations[t.destination]
+    await loadRegion(t.destination)
     const label = v.day ? v.day + conflict : '日期待定 · 预演 ' + t.date
     const heading = n + '　' + area.title
     const info = sceneInfo[t.spot].name + '　·　' + trailInfo[t.trail].name
@@ -234,7 +293,7 @@ export async function journeySheet(j: JourneyPlan) {
      <strong>${heading}</strong><p>${xml(label)}　·　${formatTime(t.minute)}　·　${info}</p>
      ${v.note ? '<p>' + xml(v.note) + '</p>' : ''}</article>`)
   }
-  const summary = `<main class="journey-page"><header>远境 VISTA　 /　多站旅程</header><h1>${xml(j.name)}</h1><p>${j.stops.length} 站　·　各站采用当地时间　·　站间交通单独安排</p>${cards.join('')}<footer>未填写日期的站点沿用预演日期计算天文时间。分站地图仅用于查看当地地形和机位。</footer></main>`
+  const summary = `<main class="journey-page"><header>远境 VISTA　 /　多站旅程</header><h1>${xml(j.name)}</h1><p>${j.stops.length} 站　·　各站采用当地时间　·　站间交通单独安排</p>${cards.join('')}<footer>摄影站未指定日期时沿用预演日期。地图与模拟光照仅供规划参考。</footer></main>`
   return documentPage(
     j.name,
     dataDownload('text/markdown', notes.join('\n\n---\n\n'), '远境-旅程.md', '文字清单'),

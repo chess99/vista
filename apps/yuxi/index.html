@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#184e56">
+  <meta name="description" content="从抚仙湖的榕树湾到哀牢山的青石古道，自由漫步云南玉溪的湖岸、山林与老街。">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/brush.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+    }
+  </style>
+  <title>漫游玉溪 · 云南</title>
+</head>
+<body>
+  <main id="world">
+    <canvas id="landscape" tabindex="0" aria-label="玉溪三维漫游，拖动环顾，点击地面行走"></canvas>
+    <div id="hud"></div>
+    <div id="curtain" role="status">
+      <img src="/mark.svg" alt=""><strong>漫游玉溪</strong>
+      <div id="loadingPlace">抚仙湖</div>
+      <progress max="1" value="0"></progress>
+    </div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

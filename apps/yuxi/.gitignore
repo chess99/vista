@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.local/
+.qa/
+.sites-runtime/
+*.blend[0-9]*
+*.log
+__pycache__/
+.env*
+Thumbs.db
+.DS_Store
+outputs/
