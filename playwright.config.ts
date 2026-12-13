@@ -1,9 +1,12 @@
 import { defineConfig } from '@playwright/test'
 
+const onActions = process.env.GITHUB_ACTIONS === 'true'
+
 export default defineConfig({
   testDir: './qa',
   testMatch: '**/*.spec.ts',
   workers: 1,
+  reporter: onActions ? 'list' : undefined,
   timeout: 60000,
   expect: { timeout: 8000 },
   use: {
@@ -14,7 +17,8 @@ export default defineConfig({
     launchOptions: { args: ['--enable-unsafe-swiftshader'] },
     contextOptions: { reducedMotion: 'reduce' },
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
+    // 在无 GPU 的云端保留失败截图，避免连续抓取 WebGL 画面占用软件渲染时间。
+    trace: onActions ? 'off' : 'retain-on-failure',
   },
   webServer: {
     command:

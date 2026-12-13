@@ -3,16 +3,18 @@ import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { walkUrl, walkAt } from '../src/walks'
 
+// GitHub 托管机用 CPU 渲染交互式街景。保留所有画面和交互断言，按运行环境分配超时。
+const onActions = process.env.GITHUB_ACTIONS === 'true'
 test.use({
   channel: 'chromium',
   launchOptions: { args: ['--enable-gpu', '--enable-unsafe-swiftshader'] },
 })
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const click = (p: Page, name: string) => button(p, name).click({ timeout: 8000 })
+const click = (p: Page, name: string) => button(p, name).click({ timeout: onActions ? 24000 : 8000 })
 const link = (p: Page, name: string) => p.getByRole('link', { name, exact: true }).click()
 const errors = new WeakMap<Page, string[]>()
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(110000)
+  test.setTimeout(onActions ? 330000 : 110000)
   const issues: string[] = []
   errors.set(page, issues)
   page.on('pageerror', (e) => issues.push(e.message))
@@ -183,7 +185,9 @@ test('同一相册收录实景取景与步行照片，两端共享收藏足迹�
   await page.locator('[data-action=flight]').click()
   await expect(page.locator('#altitude')).toBeVisible()
   await page.locator('button[data-action=camera]').click()
-  await expect(page.locator('.photograph')).toContainText('已存入旅行手记', { timeout: 20000 })
+  await expect(page.locator('.photograph')).toContainText('已存入旅行手记', {
+    timeout: onActions ? 60000 : 20000,
+  })
   await page.locator('#panel .close').click()
   await page.locator('[data-action=book]').click()
   await page.locator('[data-book=album]').click()
@@ -259,7 +263,7 @@ test('窄屏地图无溢出，WebGL 不可用时平面地图和按景图册仍�
   await expect(page.locator('.walk-focus b')).toHaveText('美食街')
 })
 test('按需缓存玉溪后，断网可从地形进入街景、换站和返回，移除缓存保留手记', async ({ page, context }) => {
-  test.setTimeout(155000)
+  test.setTimeout(onActions ? 330000 : 155000)
   await page.goto('/?atlas')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
