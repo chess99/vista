@@ -265,8 +265,19 @@ test('按需缓存玉溪后，断网可从地形进入街景、换站和返回�
     await navigator.serviceWorker.ready
   })
   await click(page, '离线地图')
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(new URL(r.url()).pathname))
+  const home = await page.evaluate(async () => {
+    const r = await caches.match(new URL('./', location.href))
+    return [r?.status, r?.redirected]
+  })
+  expect(home).toEqual([200, false])
   await click(page, '缓存云南玉溪')
   await expect(button(page, '移除云南玉溪缓存')).toBeVisible({ timeout: 70000 })
+  const segments = requests.filter((p) => /^\/regions\/[a-f0-9]{64}\.bin$/.test(p))
+  expect(segments.length).toBeGreaterThan(0)
+  expect(segments.length).toBeLessThan(10)
+  expect(requests.filter((p) => p.startsWith('/yuxi/'))).toEqual([])
   await click(page, '关闭窗口')
   await context.setOffline(true)
   await page.goto('/?place=yuxi&site=fuxian&spot=2&light=dusk')

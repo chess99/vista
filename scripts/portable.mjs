@@ -83,7 +83,9 @@ if (!dev) {
   for (const file of entries) hash.update(await readFile(join('dist', file)))
   const walk = await makeWalkPack()
   hash.update(walk.revision)
-  const sw = (await readFile('scripts/world/worker.js', 'utf8'))
+  const worker = await readFile('scripts/world/worker.js', 'utf8')
+  hash.update(worker)
+  const sw = worker
     .replace('__REVISION__', JSON.stringify(hash.digest('hex').slice(0, 14)))
     .replace('__FILES__', JSON.stringify(entries))
     .replace('__PACKS__', JSON.stringify(inventory))

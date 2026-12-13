@@ -15,6 +15,10 @@ import { loaders } from './places/registry'
 import { clamp, wrap, type Point, type XZ } from './world/math'
 import type { CameraPose, Destination } from './world/types'
 
+export async function prepareScene(dest: Destination, progress?: (v: number) => void) {
+  const [{ build }] = await Promise.all([loaders[dest.id](), preload(dest, (n) => progress?.(n * 0.7))])
+  return build
+}
 export class Engine {
   canvas: HTMLCanvasElement
   renderer: WebGLRenderer
@@ -101,15 +105,17 @@ export class Engine {
     this.camera.updateProjectionMatrix()
     this.dirty = true
   }
-  async visit(dest: Destination, spot = 0, progress?: (v: number) => void) {
+  async visit(
+    dest: Destination,
+    spot = 0,
+    progress?: (v: number) => void,
+    prepared?: Awaited<ReturnType<typeof prepareScene>>,
+  ) {
     const seq = ++this.sequence
     const t = performance.now()
     this.busy = true
     try {
-      const [{ build }] = await Promise.all([
-        loaders[dest.id](),
-        preload(dest, (n) => progress?.(n * 0.7)),
-      ])
+      const build = prepared ?? (await prepareScene(dest, progress))
       if (seq !== this.sequence) return
       this.timings.load = performance.now() - t
       progress?.(0.75)

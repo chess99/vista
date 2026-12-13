@@ -10,7 +10,9 @@ for (const [id, pack] of Object.entries(packs)) {
   for (const file of pack.files)
     sources.set(resolveURL(file.path), 'alpine-vista-area:' + id + ':' + pack.revision)
 }
-const shell = new Set(appFiles.map(resolveURL))
+// Pages 会把 /index.html 重定向到 /。导航请求不能用带 redirected 标记的响应兜底。
+const entry = self.registration.scope
+const shell = new Set(appFiles.map((p) => (p === 'index.html' ? entry : resolveURL(p))))
 self.addEventListener('install', (event) =>
   event.waitUntil(
     (async () => {
@@ -34,7 +36,13 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return
   const u = new URL(request.url)
   u.search = ''
-  const url = u.href === self.registration.scope ? resolveURL('index.html') : u.href
+  u.hash = ''
+  const url =
+    u.href === resolveURL('index.html')
+      ? entry
+      : u.href === resolveURL('yuxi/index.html')
+        ? resolveURL('yuxi/')
+        : u.href
   const path = url.slice(self.registration.scope.length)
   if (path === 'yuxi' && request.mode === 'navigate') {
     const target = new URL(request.url)
@@ -49,7 +57,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       try {
-        if (request.mode === 'navigate' && url === resolveURL('index.html')) {
+        if (request.mode === 'navigate' && url === entry) {
           try {
             const current = await fetch(request, { cache: 'no-store' })
             if (current.ok) return current

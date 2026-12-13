@@ -17,6 +17,7 @@
     "test": "node --experimental-strip-types --test qa/*.test.mjs",
     "test:browser": "playwright test",
     "smoke": "node qa/release.mjs",
+    "smoke:offline": "node qa/offline.mjs",
     "verify": "npm test && npm run build && npm run test:browser",
     "example": "node scripts/world/example.mjs",
     "format": "prettier --write src shared qa scripts/*.mjs scripts/world/*.mjs scripts/world/worker.js *.ts index.html",

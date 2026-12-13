@@ -4,7 +4,7 @@ import './ui/vista.css'
 import { initialLight } from './ui/vista'
 import { loadTexture } from './render/assets'
 import { Travel } from './travel'
-import { Engine } from './engine'
+import { Engine, prepareScene } from './engine'
 import { destinations } from './places'
 import { HUD, readURL } from './ui/hud'
 import { gallery } from './ui/gallery'
@@ -27,12 +27,17 @@ async function start() {
   }
   document.querySelector('#loadingPlace')!.textContent = dest.name
   curtain.style.setProperty('--backdrop', 'url("' + viewURL(dest, index, initialLight()) + '")')
-  await loadTexture('blue')
+  const light = initialLight()
+  const advance = (n: number) => (progress.value = n)
+  const [build] = await Promise.all([
+    prepareScene(dest, advance),
+    light === 'day' ? null : loadTexture(light === 'night' ? 'stars' : 'gold').catch(() => null),
+  ])
   const app = new Engine(canvas)
   const travel = new Travel(app, () => {})
   if (initialLight() !== 'day')
     await app.sky.change(initialLight(), true).catch(() => app.sky.change('day', true))
-  await app.visit(dest, index, (n) => (progress.value = n))
+  await app.visit(dest, index, advance, build)
   const hud = new HUD(app, travel, index)
   if (import.meta.env.DEV) Object.assign(window, { app, destinations, travel, hud })
   curtain.classList.add('gone')

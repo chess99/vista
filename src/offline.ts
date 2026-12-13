@@ -4,8 +4,13 @@ import inventory from './data/inventory.json' with { type: 'json' }
 import type { JourneyPlan } from './personal'
 export type CacheId = AreaId | 'yuxi'
 export { inventory }
-type FileEntry = { path: string; size: number; sha256: string; type?: string; decoded?: string }
-type Pack = { revision: string; size: number; files: FileEntry[] }
+type FileEntry = { path: string; size: number; sha256: string; type?: string }
+type Pack = {
+  revision: string
+  size: number
+  files: FileEntry[]
+  parts?: { count: number; sha256: string }[]
+}
 const cityManifest = 'regions/yuxi-pack.json'
 let walkPack: Promise<Pack> | null = null
 export function cityPack() {
@@ -16,10 +21,17 @@ export function cityPack() {
       if (
         !Array.isArray(pack.files) ||
         !pack.files.length ||
+        !Array.isArray(pack.parts) ||
+        !pack.parts.every(
+          (p) => Number.isSafeInteger(p.count) && p.count > 0 && /^[a-f0-9]{64}$/.test(p.sha256),
+        ) ||
+        pack.parts.reduce((n, p) => n + p.count, 0) !== pack.files.length ||
         !pack.files.every(
           (f) =>
             /^(?:yuxi|regions\/yuxi)\//.test(f.path) &&
             !f.path.includes('..') &&
+            Number.isSafeInteger(f.size) &&
+            f.size > 0 &&
             /^[a-f0-9]{64}$/.test(f.sha256),
         )
       )
@@ -52,15 +64,16 @@ export async function localPacks() {
   }
   return ready
 }
-async function verified(path: string, hash: string | undefined, signal: AbortSignal, decoded?: string) {
+async function validate(bytes: ArrayBuffer, hash: string, path: string) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  if (actual !== hash) throw Error('资源校验失败 · ' + path)
+}
+async function verified(path: string, hash: string | undefined, signal: AbortSignal) {
   const r = await fetch(asset(path), { signal })
   if (!r.ok) throw Error('资源不可用 · ' + path)
   const bytes = await r.arrayBuffer()
-  if (hash) {
-    const digest = await crypto.subtle.digest('SHA-256', bytes)
-    const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-    if (actual !== hash && actual !== decoded) throw Error('资源校验失败 · ' + path)
-  }
+  if (hash) await validate(bytes, hash, path)
   return bytes
 }
 export async function clearArea(id: CacheId, keep?: string) {
@@ -79,22 +92,34 @@ export async function cacheArea(id: CacheId, progress: Progress, signal: AbortSi
   const pack = await lookup(id)
   const name = keyFor(id, pack)
   const store = await caches.open(name)
-  let count = 0
+  let completed = 0
   try {
-    const write = async (file: FileEntry) => {
-      const bytes = await verified(file.path, file.sha256, signal, file.decoded)
+    const write = async (file: FileEntry, bytes: ArrayBuffer) => {
       signal.throwIfAborted()
+      await validate(bytes, file.sha256, file.path)
       await store.put(
         './' + file.path,
         new Response(bytes, { headers: { 'content-type': file.type ?? mime(file.path) } }),
       )
-      progress(++count, pack.files.length)
+      completed += file.size
+      progress(completed, pack.size)
     }
-    const width = id === 'yuxi' ? 6 : 1
-    for (let i = 0; i < pack.files.length; i += width) {
-      const done = await Promise.allSettled(pack.files.slice(i, i + width).map(write))
-      const failed = done.find((r) => r.status === 'rejected')
-      if (failed) throw failed.reason
+    if (pack.parts) {
+      // 分块顺序即清单顺序。按原始字节重建响应，避开静态服务对 .gz 的透明解压。
+      let index = 0
+      for (const part of pack.parts) {
+        const data = await verified('regions/' + part.sha256 + '.bin', part.sha256, signal)
+        let offset = 0
+        for (const file of pack.files.slice(index, index + part.count)) {
+          const end = offset + file.size
+          await write(file, data.slice(offset, end))
+          offset = end
+        }
+        if (offset !== data.byteLength) throw Error('玉溪缓存分块不完整')
+        index += part.count
+      }
+    } else {
+      for (const file of pack.files) await write(file, await verified(file.path, undefined, signal))
     }
     signal.throwIfAborted()
     if (id === 'yuxi') await store.put('./' + cityManifest, Response.json(pack))

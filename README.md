@@ -85,6 +85,7 @@ npm run preview
 - 构建同时在 `release/` 生成四个摄影地点的完整与分站 HTML。运行 `npm run offline:yuxi` 生成 `apps/yuxi/outputs/漫游玉溪.html`。两种单文件版本分别运行，联合体验使用站点版。
 - `npm run dev:yuxi` 单独调试三维程序，端口 5196。更新玉溪景区定义后运行 `npm run region` 刷新索引。
 - `npm run verify` 覆盖计算、类型与构建检查、浏览器多地点操作、离线包和老版本记录迁移。测试临时使用 4768 端口。
+- `npm run smoke -- https://vista.cearl.cc/` 比对本地与部署资源，检查地形和街景跳转。运行 `npm run smoke:offline -- https://vista.cearl.cc/` 检查真实托管的首页与玉溪断网漫游，使用独立的临时浏览器记录。
 - `npm run example` 在新建的断网浏览器环境里操作完整离线版，生成 `release/远境-多站行程单示例.html` 和界面预览图，检查三站示例的 A4 分页。
 
 ## 结构和来源

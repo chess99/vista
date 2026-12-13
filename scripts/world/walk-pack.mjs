@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { gunzipSync } from 'node:zlib'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import assert from 'node:assert/strict'
@@ -17,6 +16,7 @@ const mime = {
 }
 export async function makeWalkPack() {
   const files = []
+  const contents = new Map()
   for (const folder of ['dist/yuxi', 'dist/regions/yuxi']) {
     const entries = await readdir(folder, { recursive: true, withFileTypes: true })
     for (const entry of entries) {
@@ -34,15 +34,32 @@ export async function makeWalkPack() {
       )
       const bytes = await readFile(raw)
       const path = name === 'yuxi/index.html' ? 'yuxi/' : name
-      // 静态服务可选择以 Content-Encoding: gzip 返回模型。Fetch 可能拿到已解压的 GLB。
-      const decoded = bytes[0] === 31 && bytes[1] === 139 ? digest(gunzipSync(bytes)) : undefined
-      files.push({ path, size: bytes.length, type, sha256: digest(bytes), decoded })
+      contents.set(path, bytes)
+      files.push({ path, size: bytes.length, type, sha256: digest(bytes) })
     }
   }
   files.sort((a, b) => a.path.localeCompare(b.path, 'en'))
   assert((await readFile('dist/yuxi/index.html', 'utf8')).includes('vista-region'))
+  // 只在明确选择整区缓存时读取这些分块。场景和地图仍使用原来的按需 URL。
+  const parts = []
+  const limit = 8 * 1024 * 1024
+  for (let i = 0; i < files.length; ) {
+    const start = i,
+      blocks = []
+    let size = 0
+    do {
+      const file = files[i++]
+      blocks.push(contents.get(file.path))
+      size += file.size
+    } while (i < files.length && size + files[i].size <= limit)
+    const bytes = Buffer.concat(blocks)
+    const hash = digest(bytes)
+    await writeFile('dist/regions/' + hash + '.bin', bytes)
+    parts.push({ count: i - start, sha256: hash })
+  }
   const pack = {
-    revision: digest(JSON.stringify(files)).slice(0, 14),
+    parts,
+    revision: digest(JSON.stringify({ files, parts })).slice(0, 14),
     size: files.reduce((t, f) => t + f.size, 0),
     files,
   }
