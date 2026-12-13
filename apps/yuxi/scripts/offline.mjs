@@ -50,8 +50,7 @@ const loader=`
     }
   })();
 `
-const license=['fonts/brush-OFL.txt','fonts/song-OFL.txt','fonts/sans-OFL.txt','licenses/three.txt','licenses/lucide.txt']
-  .map(path=>readFileSync('public/'+path,'utf8')).join('\n\n')
+const license=readFileSync('public/licenses/vista.txt','utf8').replace(/<\/script/gi,'<\\/script')
 const html=readFileSync('index.html','utf8')
   .replaceAll('/mark.svg',icon)
   .replace(/<link rel="preload".*?>/,'')

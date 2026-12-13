@@ -641,6 +641,19 @@ export class HUD {
       case 'camera':
         await this.shoot()
         break
+      case 'credits': {
+        const inline = document.getElementById('licenses')?.textContent
+        const file = document.createElement('a')
+        file.href = inline
+          ? URL.createObjectURL(new Blob([inline], { type: 'text/plain;charset=utf-8' }))
+          : './licenses/vista.txt'
+        file.download = 'Vista-玉溪-资料来源与许可.txt'
+        document.body.append(file)
+        file.click()
+        file.remove()
+        if (inline) setTimeout(() => URL.revokeObjectURL(file.href), 30000)
+        break
+      }
       case 'help':
         this.show('helpPanel', helpHTML(!!this.flyingVR))
         break

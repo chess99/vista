@@ -1,0 +1,16 @@
+name: 功能建议 · Feature request
+description: 分享想改进的旅行体验。Suggest an improvement.
+title: '[Feature] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你在什么场景下遇到了困难？ · What were you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 你希望怎样完成这件事？ · What would a good outcome look like?
+    validations:
+      required: true

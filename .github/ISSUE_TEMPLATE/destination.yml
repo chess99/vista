@@ -1,0 +1,38 @@
+name: 目的地或景点提案 · Place proposal
+description: 推荐地区、摄影机位、步行场景或补充素材。Suggest a place or contribute assets.
+title: '[Place] '
+body:
+  - type: input
+    id: place
+    attributes:
+      label: 地名与所属地区 · Place and region
+      placeholder: 中国 · 云南 · 玉溪 · 澄江 · 抚仙湖
+    validations:
+      required: true
+  - type: dropdown
+    id: experience
+    attributes:
+      label: 体验类型 · Experience
+      multiple: true
+      options:
+        - 实景摄影与光影预演 · Photography
+        - 地形与路线 · Terrain and routes
+        - 三维步行 · 3D walk
+        - 补充已有地点 · Existing destination
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: 值得体验的画面与游览方式 · What should visitors experience?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: 公开资料与许可 · Public sources and licenses
+      description: 可先提供原始页面链接。请勿上传授权不明的文件，也不要分享私人住址或轨迹。
+  - type: textarea
+    id: limits
+    attributes:
+      label: 现场限制、文化与生态注意事项 · Access, culture and conservation

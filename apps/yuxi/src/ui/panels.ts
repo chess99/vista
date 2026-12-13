@@ -125,4 +125,5 @@ export const helpHTML = (xr: boolean) => `<section class="manual">
     .join('')}</div>
   ${xr ? '<p class="vrHelp">手柄指向地面，扣扳机传送。左右握键切换景点，横拨摇杆转身。</p><button class="primary" data-action="vr">' + icon('Glasses', 18) + '进入 VR 漫游</button>' : ''}
   <p class="fineprint">依据玉溪地貌与地方文化创作的三维场景，步道和建筑按游览尺度重建。地形参考 Mapzen Terrain Tiles，环境纹理来自 Poly Haven。</p>
+  <button data-action="credits" class="vistaRecords">${icon('Download', 16)}资料来源与许可</button>
 </section>`

@@ -1,0 +1,31 @@
+name: 问题与资料纠错 · Bug report
+description: 报告功能故障、位置偏差或来源问题。Report a bug or data correction.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: 请勿公开私人照片、轨迹或凭据。安全问题请使用 [私密渠道](https://github.com/chess99/vista/security/policy)。
+  - type: input
+    id: place
+    attributes:
+      label: 目的地或功能 · Place or feature
+      placeholder: 青花街第六景 /yuxi/#qinghua/6
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 复现步骤与实际结果 · Steps and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果或纠正依据 · Expected result or sources
+      description: 地理或署名纠错请附原始公开链接。Include a source for factual corrections.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 设备、浏览器、在线或离线 · Environment

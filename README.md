@@ -1,10 +1,18 @@
 # 远境 Vista · 虚拟旅行
 
+简体中文 · [English](README.en.md) · [贡献指南](CONTRIBUTING.md) · [新增目的地](docs/添加目的地.md) · [素材授权](ASSETS.md)
+
 [打开地图集](https://vista.cearl.cc/?atlas) · [玉溪区域地形](https://vista.cearl.cc/?place=yuxi) · [抚仙湖步行](https://vista.cearl.cc/yuxi/) · [青花街彩灯广场](https://vista.cearl.cc/yuxi/#qinghua/6)
 
-从卫星地形选择落脚点，在雪山预演晨光，也可以沿着湖岸、山林和街巷步行。五个目的地共用旅行手记、相册和多站旅程。场景素材由站点本地提供，个人记录仅保存在当前浏览器。
+Vista 是一个免费、开源的虚拟旅行项目。你可以从卫星地形选择落脚点，在雪山预演晨光，也可以沿着湖岸、山林和街巷步行。五个目的地共用旅行手记、相册和多站旅程。场景素材由站点本地提供，个人记录仅保存在当前浏览器。
 
-![目的地地图集](docs/正式版地图集.jpg)
+![云南玉溪与另外四个目的地的地图集](docs/正式版地图集.jpg)
+
+网站无需注册，没有广告。漫游、拍摄与行程编辑都在浏览器内完成。可以自行部署或下载离线版本。
+
+## 参与共建
+
+欢迎从熟悉的地方开始。你可以[纠正一个问题](https://github.com/chess99/vista/issues/new/choose)、[提议一个新目的地](https://github.com/chess99/vista/issues/new?template=destination.yml)，也可以提交有授权的照片、模型、路线资料或代码。新地点会经过来源、体验和性能检查再进入官方地图集。
 
 ## 开始使用
 
@@ -68,6 +76,8 @@
 使用 Node.js 24 与 npm。主站和玉溪位于同一 npm 工作区，共用根目录锁文件。仓库包含运行所需的地形、照片、纹理和模型，常规构建不需要 Python、Blender、地图密钥或另一个项目目录。
 
 ```powershell
+git clone https://github.com/chess99/vista.git
+cd vista
 npm ci
 npm run dev
 ```
@@ -87,6 +97,12 @@ npm run preview
 - `npm run verify` 覆盖计算、类型与构建检查、浏览器多地点操作、离线包和老版本记录迁移。测试临时使用 4768 端口。
 - `npm run smoke -- https://vista.cearl.cc/` 比对本地与部署资源，检查地形和街景跳转。运行 `npm run smoke:offline -- https://vista.cearl.cc/` 检查真实托管的首页与玉溪断网漫游，使用独立的临时浏览器记录。
 - `npm run example` 在新建的断网浏览器环境里操作完整离线版，生成 `release/远境-多站行程单示例.html` 和界面预览图，检查三站示例的 A4 分页。
+
+## 开源许可
+
+- 自编程序、建模脚本和技术文档使用 [MIT](LICENSE)。欢迎修改、部署和商用，分发软件时请保留版权与许可声明。
+- 指定的原创场景美术、模型与渲染图使用 [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt)。第三方照片、地理数据、字体和图标各有许可。复用前请查[逐文件素材索引与品牌说明](ASSETS.md)。
+- `npm run pack:assets` 将五个地点的数据单独打包到 `release/assets/`，附带来源、许可和 SHA-256 清单。使用方式见[目的地开发指南](docs/添加目的地.md)。
 
 ## 结构和来源
 

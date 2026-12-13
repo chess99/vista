@@ -3,6 +3,13 @@
   "version": "0.2.0",
   "description": "远境 Vista · 虚拟旅行",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://vista.cearl.cc/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chess99/vista.git"
+  },
+  "bugs": "https://github.com/chess99/vista/issues",
   "type": "module",
   "scripts": {
     "prepare": "node scripts/region.mjs",
@@ -10,6 +17,8 @@
     "check": "npm run region && tsc --noEmit && npm run check -w roam-yuxi",
     "region": "node scripts/region.mjs",
     "assets": "node scripts/world/manifest.mjs && node scripts/licenses.mjs",
+    "pack:assets": "npm run assets && node --test qa/licensing.test.mjs && node scripts/asset-packs.mjs",
+    "check:assets": "node scripts/asset-packs.mjs --check",
     "build": "npm run assets && npm run check && vite build && npm run city && node scripts/portable.mjs",
     "predev": "npm run assets && npm run region && node scripts/portable.mjs --dev",
     "preview": "vite preview --bypass-lock --host 127.0.0.1 --port 4736 --strictPort",

@@ -11,3 +11,10 @@ playwright-report/
 __pycache__/
 *.pyc
 shared/generated/
+apps/yuxi/public/licenses/vista.txt
+.env
+.env.*
+!.env.example
+.wrangler/
+.dev.vars
+.dev.vars.*
