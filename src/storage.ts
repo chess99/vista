@@ -144,7 +144,7 @@ export function photoLicense(spot: Trip['spot']) {
         ridgeRefs.map((r) => r.author + ' ' + r.url + ' ' + r.license).join(' / ')
       : 'ImageGen based on 3D terrain. Contains modified Copernicus Sentinel data 2025 and Copernicus DEM GLO-30.'
   return (
-    'Alpine Vista | simulated lighting, weather, seasons and crop | ' +
+    'Vista | simulated lighting, weather, seasons and crop | ' +
     credit +
     ' | ' +
     licenceName(spot) +

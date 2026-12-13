@@ -48,7 +48,7 @@ const lookup = async (id: CacheId): Promise<Pack> => (id === 'yuxi' ? cityPack()
 export const standalone = () => Boolean(document.documentElement.dataset.packs)
 export const canStore = () =>
   !standalone() && import.meta.env.PROD && 'serviceWorker' in navigator && 'caches' in window
-const prefix = (id: CacheId) => 'alpine-vista-area:' + id + ':'
+const prefix = (id: CacheId) => 'vista-area:' + id + ':'
 const keyFor = (id: CacheId, pack: Pack) => prefix(id) + pack.revision
 export const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1) + ' MB'
 type Progress = (current: number, total: number) => void

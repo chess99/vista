@@ -1,14 +1,14 @@
 /* 安装包只预缓存静态程序与预览图。大图和高程由用户在离线地图中按地点选择。 */
-const prefix = 'alpine-vista-shell:'
+const prefix = 'vista-shell:'
 const release = prefix + __REVISION__
 const appFiles = __FILES__
 const packs = __PACKS__
-const cityCache = 'alpine-vista-area:yuxi:' + __WALK__
+const cityCache = 'vista-area:yuxi:' + __WALK__
 const resolveURL = (p) => new URL(p, self.registration.scope).href
 const sources = new Map()
 for (const [id, pack] of Object.entries(packs)) {
   for (const file of pack.files)
-    sources.set(resolveURL(file.path), 'alpine-vista-area:' + id + ':' + pack.revision)
+    sources.set(resolveURL(file.path), 'vista-area:' + id + ':' + pack.revision)
 }
 // Pages 会把 /index.html 重定向到 /。导航请求不能用带 redirected 标记的响应兜底。
 const entry = self.registration.scope

@@ -26,7 +26,7 @@ for (const [name, file] of Object.entries(files)) {
     }
     const res = await fetch('https://upload.wikimedia.org/wikipedia/commons/' + file, {
       headers: {
-        'User-Agent': 'AlpineVista/0.1 (Swiss Alps travel simulator, georeferenced photography)',
+        'User-Agent': 'Vista/0.1 (Swiss Alps travel simulator, georeferenced photography)',
       },
     })
     if (!res.ok) throw new Error('读取原图失败 ' + res.status)

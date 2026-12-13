@@ -62,7 +62,7 @@ export function gpx(t: Trip) {
   }
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<gpx version="1.1" creator="Alpine Vista" xmlns="http://www.topografix.com/GPX/1/1">',
+    '<gpx version="1.1" creator="Vista" xmlns="http://www.topografix.com/GPX/1/1">',
     '<metadata><name>' +
       xml(name) +
       '</name><desc>规划参考，非实时导航。© OpenStreetMap contributors (ODbL) · ©swisstopo</desc>',

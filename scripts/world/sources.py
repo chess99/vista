@@ -13,7 +13,7 @@ cache.mkdir(exist_ok=True, parents=True)
 
 def session():
     s = requests.Session()
-    s.headers.update({"User-Agent": "AlpineVista/0.2 (terrain research)"})
+    s.headers.update({"User-Agent": "Vista/0.2 (terrain research)"})
     s.mount(
         "https://",
         HTTPAdapter(

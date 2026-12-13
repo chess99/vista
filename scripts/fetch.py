@@ -14,7 +14,7 @@ base.mkdir(exist_ok=True, parents=True)
 def session():
     s = requests.Session()
     s.headers.update(
-        {"User-Agent": "AlpineVista/0.1 (offline Swiss Alps travel simulator)"}
+        {"User-Agent": "Vista/0.1 (offline Swiss Alps travel simulator)"}
     )
     s.mount(
         "https://",

@@ -50,7 +50,7 @@ def source():
         res = requests.get(
             "https://api.openstreetmap.org/api/0.6/map?bbox=7.655,46.475,7.755,46.524",
             headers={
-                "User-Agent": "AlpineVista/0.1 (offline Swiss Alps travel simulator)"
+                "User-Agent": "Vista/0.1 (offline Swiss Alps travel simulator)"
             },
             timeout=90,
         )

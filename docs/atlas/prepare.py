@@ -57,7 +57,7 @@ def source(file, url):
     if not dest.exists():
         r = requests.get(
             url,
-            headers={"User-Agent": "AlpineVista/0.1 (personal geographic atlas)"},
+            headers={"User-Agent": "Vista/0.1 (personal geographic atlas)"},
             timeout=45,
         )
         r.raise_for_status()
